@@ -798,7 +798,8 @@ pub fn chron_player_feed_as_new<'a>(
         | ParsedPlayerFeedEventText::GoingHome { .. }
         | ParsedPlayerFeedEventText::PlayerRebornWithNewPurpose { .. }
         | ParsedPlayerFeedEventText::PlayerRebornWithLesserDurability { .. }
-        | ParsedPlayerFeedEventText::PlayerWonHomeRunChallenge { .. } => {}
+        | ParsedPlayerFeedEventText::PlayerWonHomeRunChallenge { .. }
+        | ParsedPlayerFeedEventText::PlayerEclipsed { .. } => {}
     }
 
     // TODO Re-enable

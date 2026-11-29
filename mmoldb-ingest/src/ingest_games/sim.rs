@@ -2910,6 +2910,23 @@ impl<'g> Game<'g> {
             .detail_builder(self.state.clone(), game_event_index, raw_event)
             .home_run_distance(raw_event.home_run_distance);
 
+        // Eclipse events appear to happen when the timer expires, no matter what is
+        // happening at the time. Handle them separately.
+        // TODO I don't want this to update previous_event, because the previous logical
+        //   event is unchanged, but I do want error messages to also mention that there
+        //   was a solar eclipse for maximum debugging help
+        if matches!(event, 
+            ParsedEventMessage::SolarEclipseLooms { .. } |
+            ParsedEventMessage::SolarEclipsePlayerLooked { .. } |
+            ParsedEventMessage::SolarEclipsePlayerEclipsed { .. }) {
+            ingest_logs.info(
+                "MMOLDB does not currently track eclipses. Leave a Github issue or contact \
+                us in the mmoldb channel of the official MMOLB discord if you have a use \
+                case that you think would benefit from adding eclipse support.",
+            );
+            return Ok(None);
+        }
+
         let result = match self.state.context.clone() {
             EventContext::ExpectInningStart => game_event!(
                 (previous_event, event),
@@ -3671,6 +3688,15 @@ impl<'g> Game<'g> {
                         emoji_food: *emoji_food,
                         updates: Vec::new(),
                     };
+                    None
+                },
+                [ParsedEventMessageDiscriminants::SolarEclipseCountdown]
+                ParsedEventMessage::SolarEclipseCountdown { seconds_until_totality: _ } => {
+                    ingest_logs.info(
+                        "MMOLDB does not currently track eclipses. Leave a Github issue or contact \
+                        us in the mmoldb channel of the official MMOLB discord if you have a use \
+                        case that you think would benefit from adding eclipse s",
+                    );
                     None
                 },
             ),

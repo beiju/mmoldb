@@ -2452,7 +2452,7 @@ dependencies = [
 [[package]]
 name = "mmolb_parsing"
 version = "0.63.0"
-source = "git+https://github.com/beiju/mmolb_parsing.git?branch=season-16#d9d1ef09577726f66d3849d354b25210b57f4132"
+source = "git+https://github.com/beiju/mmolb_parsing.git?branch=season-16#5d91f4a4715382bf9835923fb8d8bbafa834ba2e"
 dependencies = [
  "chrono",
  "indexmap 2.14.2",

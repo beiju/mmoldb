@@ -125,6 +125,7 @@ pub fn chron_team_feed_as_new<'a>(
         | ParsedTeamFeedEventText::DefensiveShift { .. }
         | ParsedTeamFeedEventText::GoingHome { .. }
         | ParsedTeamFeedEventText::PlayerRebornWithNewPurpose { .. }
-        | ParsedTeamFeedEventText::PlayerRebornWithLesserDurability { .. } => Ok(None),
+        | ParsedTeamFeedEventText::PlayerRebornWithLesserDurability { .. }
+        | ParsedTeamFeedEventText::PlayerEclipsed { .. } => Ok(None),
     }
 }
