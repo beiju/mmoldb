@@ -7,6 +7,7 @@ use mmoldb_db::{ConnectionPool, db};
 use std::num::NonZero;
 use tokio_util::sync::CancellationToken;
 use tracing::{error, info};
+use mmoldb_db::models::OwningNewFeedEvent;
 
 const FETCH_TIME_SAFETY_FACTOR: i64 = 5 * 60;
 
@@ -168,8 +169,8 @@ pub async fn fetch_version_kind(
     Ok(())
 }
 
-// It may be possible to remove 'static
-pub async fn fetch_feed_events(args: ChronFetchArgs) -> Result<(), IngestFatalError> {
+// pending_lost_feed_events must be reverse-sorted
+pub async fn fetch_feed_events(args: ChronFetchArgs, pending_lost_feed_events: &mut Vec<OwningNewFeedEvent>) -> Result<(), IngestFatalError> {
     let mut conn = args.pool.get()?;
     let chron = Chron::new(args.chron_fetch_batch_size);
 
@@ -254,6 +255,29 @@ pub async fn fetch_feed_events(args: ChronFetchArgs) -> Result<(), IngestFatalEr
             }
         }?;
         info!("Combined stage 1 ingest saved {inserted} feed event(s)");
+
+        if let Some((_, _, _, last_ts, _)) = chunk.last() {
+            // Insert any lost feed events from before this
+            let mut to_insert = Vec::new();
+            while let Some(item) = pending_lost_feed_events.pop_if(|e| e.timestamp < *last_ts) {
+                to_insert.push(item);
+            }
+
+            if !to_insert.is_empty() {
+                info!(
+                    "Combined feed stage 1 ingest saving {} lost feed event(s)",
+                    to_insert.len()
+                );
+                let inserted = match db::insert_lost_feed_events(&mut conn, &to_insert) {
+                    Ok(x) => Ok(x),
+                    Err(err) => {
+                        error!("Error in stage 1 ingest write: {err}");
+                        Err(err)
+                    }
+                }?;
+                info!("Combined stage 1 ingest saved {inserted} lost feed event(s)");
+            }
+        }
 
         if let Some(err) = maybe_err {
             Err(err)?;

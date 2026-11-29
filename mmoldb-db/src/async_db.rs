@@ -33,7 +33,6 @@ pub async fn stream_unprocessed_versions(
                 entity_id: v.entity_id,
                 valid_from: v.valid_from.and_utc(),
                 valid_to: v.valid_to.map(|dt| dt.and_utc()),
-                // Kind of a hack to smuggle extra data through the machinery
                 data: v.data,
             }
         });

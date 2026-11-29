@@ -65,6 +65,17 @@ pub struct NewFeedEvent<'a> {
     pub data: &'a serde_json::Value,
 }
 
+#[derive(Insertable, Debug)]
+#[diesel(table_name = crate::data_schema::data::feed_events)]
+#[diesel(treat_none_as_default_value = false, primary_key(event_id, timestamp))]
+pub struct OwningNewFeedEvent {
+    pub event_id: String,
+    pub subject_type: &'static str,
+    pub subject_id: String,
+    pub timestamp: NaiveDateTime,
+    pub data: serde_json::Value,
+}
+
 #[derive(Debug, Identifiable, Queryable, Selectable, QueryableByName)]
 #[diesel(table_name = crate::data_schema::data::feed_events)]
 #[diesel(check_for_backend(diesel::pg::Pg), primary_key(event_id, timestamp))]

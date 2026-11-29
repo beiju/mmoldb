@@ -20,6 +20,30 @@ pub(crate) const fn datetime_from_parts(
     .and_utc()
 }
 
+// Source: https://users.rust-lang.org/t/deserializing-chrono-naivedatetime-invalid-characters/103191/5
+pub fn deserialize_datetime_with_space_separator<'de, D>(deserializer: D) -> Result<NaiveDateTime, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct CustomVisitor;
+
+    impl<'de> serde::de::Visitor<'de> for CustomVisitor {
+        type Value = NaiveDateTime;
+        fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+            formatter.write_str("a datetime in the format %Y-%m-%d %H:%M:%S%.f")
+        }
+
+        fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+        where
+            E: serde::de::Error,
+        {
+            NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S%.f").map_err(E::custom)
+        }
+    }
+
+    deserializer.deserialize_str(CustomVisitor)
+}
+
 pub fn day_to_db(
     day: Option<&Result<Day, NotRecognized>>,
     taxa: &Taxa,

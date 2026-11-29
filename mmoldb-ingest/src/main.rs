@@ -133,8 +133,13 @@ async fn main() -> miette::Result<()> {
             .into_diagnostic()?;
     }
 
+    info!("Loading lost feed events from lost_feed_event_versions.csv");
+    let lost_feed_events = ingest_feed::load_lost_feed_events()
+        .await
+        .into_diagnostic()?;
+
     // Launch ingest tasks
-    let ingest_kinds = ingest::ingest_kinds(&shutdown_requested, &pool, config);
+    let ingest_kinds = ingest::ingest_kinds(&shutdown_requested, &pool, config, lost_feed_events);
     for ingest_kind in &ingest_kinds {
         if ingest_kind.fetch_is_enabled() {
             info!("Launching fetch task for {}", ingest_kind.kind());

@@ -1,6 +1,6 @@
 use std::fmt::{Display, Formatter};
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum VersionedIngestKind {
     Time,
     Team,
@@ -17,7 +17,7 @@ impl VersionedIngestKind {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum EntityIngestKind {
     Game,
 }
@@ -30,7 +30,7 @@ impl EntityIngestKind {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum IngestKind {
     Versioned(VersionedIngestKind),
     CombinedFeed,

@@ -16,7 +16,7 @@ use hashbrown::HashMap;
 use hashbrown::hash_map::Entry;
 use itertools::Itertools;
 use miette::Diagnostic;
-use mmoldb_db::models::NewVersionIngestLog;
+use mmoldb_db::models::{NewVersionIngestLog, OwningNewFeedEvent};
 use mmoldb_db::taxa::Taxa;
 use mmoldb_db::{
     AsyncConnection, AsyncPgConnection, ConnectionPool, PgConnection, QueryError, QueryResult, db,
@@ -29,6 +29,7 @@ use std::fmt::Debug;
 use std::hash::Hash;
 use std::iter;
 use std::num::NonZero;
+use std::ops::DerefMut;
 use std::sync::Arc;
 use std::time::Duration;
 use thiserror::Error;
@@ -83,6 +84,12 @@ pub enum IngestFatalError {
 
     #[error(transparent)]
     IoError(#[from] std::io::Error),
+
+    #[error(transparent)]
+    CsvReadError(#[from] csv_async::Error),
+
+    #[error("unknown feed kind {0} (expected \"team_feed\" or \"player_feed\")")]
+    UnknownFeedKind(String),
 }
 
 pub struct VersionIngestLogs<'a> {
@@ -707,6 +714,8 @@ pub struct IngestForKind {
     fetch_args: ChronFetchArgs,
     processing_args: ProcessingArgs,
     last_matview_refresh: Mutex<Option<DateTime<Utc>>>,
+    // TODO only have this field on feed ingest
+    pending_lost_feed_events: Mutex<Vec<OwningNewFeedEvent>>,
 }
 
 impl IngestForKind {
@@ -720,6 +729,22 @@ impl IngestForKind {
             fetch_args,
             processing_args,
             last_matview_refresh: Mutex::new(None),
+            pending_lost_feed_events: Mutex::new(Vec::new()),
+        }
+    }
+
+    pub fn new_with_lost_feed_events(
+        kind: IngestKind,
+        fetch_args: ChronFetchArgs,
+        processing_args: ProcessingArgs,
+        pending_lost_feed_events: Vec<OwningNewFeedEvent>,
+    ) -> Self {
+        Self {
+            kind,
+            fetch_args,
+            processing_args,
+            last_matview_refresh: Mutex::new(None),
+            pending_lost_feed_events: Mutex::new(pending_lost_feed_events),
         }
     }
 
@@ -769,7 +794,8 @@ impl IngestForKind {
                     .await
             }
             IngestKind::CombinedFeed => {
-                fetch::fetch_feed_events(self.fetch_args.clone())
+                let mut pending_lost_feed_events = self.pending_lost_feed_events.lock().await;
+                fetch::fetch_feed_events(self.fetch_args.clone(), pending_lost_feed_events.deref_mut())
                     .instrument(info_span!("fetch_task", kind = "combined_feed"))
                     .await
             }
@@ -846,6 +872,7 @@ pub fn ingest_kinds(
     shutdown_requested: &CancellationToken,
     pool: &ConnectionPool,
     config: &'static IngestConfig,
+    mut lost_feed_events: Vec<OwningNewFeedEvent>,
 ) -> Vec<Arc<IngestForKind>> {
     let kinds_configs = [
         (
@@ -899,7 +926,11 @@ pub fn ingest_kinds(
                 debug_db_insert_delay: kind_config.debug_db_insert_delay,
                 refresh_matview_throttle_seconds: kind_config.refresh_matview_throttle_seconds,
             };
-            Arc::new(IngestForKind::new(kind, fetch_args, processing_args))
+            Arc::new(if kind == IngestKind::CombinedFeed {
+                IngestForKind::new_with_lost_feed_events(kind, fetch_args, processing_args, std::mem::take(&mut lost_feed_events))
+            } else {
+                IngestForKind::new(kind, fetch_args, processing_args)
+            })
         })
         .collect()
 }

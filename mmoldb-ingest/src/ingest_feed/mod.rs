@@ -1,19 +1,20 @@
 use crate::{IngestFatalError, ProcessingArgs, VersionIngestLogs};
 use chron::ChronFeedEvent;
-use chrono::Utc;
+use chrono::{NaiveDateTime, Utc};
 use futures::FutureExt;
 use futures::{StreamExt, TryStreamExt, pin_mut};
 use itertools::Itertools;
-use mmoldb_db::models::{
-    NewFeedEventProcessed, NewPlayerAttributeAugment, NewPlayerParadigmShift,
-    NewPlayerRecomposition, NewTeamGamePlayed, NewVersionIngestLog,
-};
+use mmoldb_db::models::{NewFeedEventProcessed, NewPlayerAttributeAugment, NewPlayerParadigmShift, NewPlayerRecomposition, NewTeamGamePlayed, NewVersionIngestLog, OwningNewFeedEvent};
 use mmoldb_db::taxa::Taxa;
-use mmoldb_db::{AsyncConnection, AsyncPgConnection, async_db, db};
+use mmoldb_db::{async_db, db, AsyncConnection, AsyncPgConnection};
 use rayon::iter::IntoParallelIterator;
 use rayon::iter::ParallelIterator;
 use serde::de::IntoDeserializer;
+use serde::Deserialize;
+use tokio::fs;
+use tokio::io::BufReader;
 use tracing::info;
+use crate::util::deserialize_datetime_with_space_separator;
 
 mod ingest_player_feed;
 mod ingest_team_feed;
@@ -267,4 +268,56 @@ fn chron_feed_event_as_new<'e>(
             )
         }
     }
+}
+
+pub async fn load_lost_feed_events() -> Result<Vec<OwningNewFeedEvent>, IngestFatalError> {
+    #[derive(Debug, Deserialize)]
+    struct CsvRecord {
+        text: String,
+        #[serde(deserialize_with = "deserialize_datetime_with_space_separator")]
+        timestamp: NaiveDateTime,
+        kind: String,
+        entity_id: String,
+        feed_event_index: usize,
+        #[serde(deserialize_with = "deserialize_datetime_with_space_separator")]
+        valid_from: NaiveDateTime,
+        // The only way to get in this list is to have a non-null valid_until
+        #[serde(deserialize_with = "deserialize_datetime_with_space_separator")]
+        valid_until: NaiveDateTime,
+        #[serde(rename = "data")]
+        data_str: String,
+    }
+
+    let lost_feed_event_versions_file = fs::File::open("lost_feed_event_versions.csv").await?;
+    let bufread = BufReader::new(lost_feed_event_versions_file);
+    let csvread = csv_async::AsyncDeserializer::from_reader(bufread);
+    let mut records = csvread.into_deserialize();
+    let mut to_insert = Vec::new();
+    while let Some(result) = records.next().await {
+        let record: CsvRecord = result?;
+        let data: serde_json::Value = serde_json::from_str(record.data_str.as_str())?;
+        println!("{:#?}", record);
+        println!("{:#?}", data);
+
+        let subject_type = match record.kind.as_str() {
+            "team_feed" => "team",
+            "player_feed" => "player",
+            _ => return Err(IngestFatalError::UnknownFeedKind(record.kind)),
+        };
+
+        to_insert.push(OwningNewFeedEvent {
+            // Synthetic event id
+            event_id: format!("{}|{}|{}", subject_type, record.entity_id, record.feed_event_index),
+            subject_type,
+            subject_id: record.entity_id,
+            timestamp: record.timestamp,
+            data,
+        });
+    }
+
+    // TODO Sort by reverse key in the first place
+    to_insert.sort_by_key(|event| event.timestamp);
+    to_insert.reverse();
+
+    Ok(to_insert)
 }

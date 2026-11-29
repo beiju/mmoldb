@@ -6,7 +6,7 @@ use crate::QueryError;
 use crate::data_schema::data::feed_event_versions::dsl as feed_event_versions_dsl;
 use crate::data_schema::data::feed_events::dsl as feed_events_dsl;
 use crate::data_schema::data::versions::dsl as versions_dsl;
-use crate::models::{NewFeedEvent, NewFeedEventVersion, NewVersion};
+use crate::models::{NewFeedEvent, NewFeedEventVersion, NewVersion, OwningNewFeedEvent};
 use chron::ChronEntity;
 use chrono::NaiveDateTime;
 use diesel::{PgConnection, prelude::*};
@@ -23,27 +23,6 @@ pub fn get_latest_raw_version_cursor(
         .order_by((
             versions_dsl::valid_from.desc(),
             versions_dsl::entity_id.desc(),
-        ))
-        .limit(1)
-        .get_result(conn)
-        .optional()
-}
-
-pub fn get_latest_raw_feed_event_version_cursor(
-    conn: &mut PgConnection,
-    kind: &str,
-) -> QueryResult<Option<(NaiveDateTime, String, i32)>> {
-    feed_event_versions_dsl::feed_event_versions
-        .filter(feed_event_versions_dsl::kind.eq(kind))
-        .select((
-            feed_event_versions_dsl::valid_from,
-            feed_event_versions_dsl::entity_id,
-            feed_event_versions_dsl::feed_event_index,
-        ))
-        .order_by((
-            feed_event_versions_dsl::valid_from.desc(),
-            feed_event_versions_dsl::entity_id.desc(),
-            feed_event_versions_dsl::feed_event_index.desc(),
         ))
         .limit(1)
         .get_result(conn)
@@ -164,5 +143,15 @@ pub fn insert_feed_events(
 
     diesel::copy_from(feed_events_dsl::feed_events)
         .from_insertable(&new_versions)
+        .execute(conn)
+}
+
+pub fn insert_lost_feed_events(
+    conn: &mut PgConnection,
+    versions: &[OwningNewFeedEvent],
+) -> QueryResult<usize> {
+    diesel::insert_into(feed_events_dsl::feed_events)
+        .values(versions)
+        .on_conflict_do_nothing()
         .execute(conn)
 }
