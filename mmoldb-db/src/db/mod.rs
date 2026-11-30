@@ -3725,6 +3725,14 @@ pub fn refresh_entity_counting_matviews(conn: &mut PgConnection) -> Vec<QueryErr
         errs.push(e);
     }
 
+    trace!("Refreshing materialized view info.ingest_counts");
+    if let Err(e) =
+        sql_query("refresh materialized view concurrently info.ingest_counts")
+            .execute(conn)
+    {
+        errs.push(e);
+    }
+
     errs
 }
 
