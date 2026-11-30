@@ -6,9 +6,9 @@ use crate::web::utility_contexts::{DayContext, FormattedDateContext, GameContext
 use chrono::{DateTime, Utc};
 use diesel::{Connection, PgConnection};
 use lazy_static::lazy_static;
-use log::{info, warn};
+use log::warn;
 use mmoldb_db::db;
-use mmoldb_db::db::{GamesStats, PlayersStats, TeamsStats};
+use mmoldb_db::db::{EntityCount, GamesStats, PlayersStats, TeamsStats};
 use mmoldb_db::models::DbEventIngestLog;
 use num_format::{Locale, ToFormattedString};
 use rocket::http::ContentType;
@@ -252,12 +252,11 @@ pub async fn status_page(db: Db) -> Result<Template, AppError> {
         })
         .await?;
 
-    info!("Counts: {:?}", counts);
-
     #[derive(Serialize)]
     struct IngestibleWithErrors<'a> {
         name: &'static str,
         count_total: i64,
+        count_processed: i64,
         count_with_errors: i64,
         total_url: Option<Origin<'a>>,
         with_errors_url: Option<Origin<'a>>,
@@ -266,11 +265,12 @@ pub async fn status_page(db: Db) -> Result<Template, AppError> {
 
     impl<'url> IngestibleWithErrors<'url> {
         #[allow(unused)]
-        pub fn new(name: &'static str, (count_total, count_with_errors): (i64, i64)) -> Self {
+        pub fn new(name: &'static str, counts: EntityCount) -> Self {
             Self {
                 name,
-                count_total,
-                count_with_errors,
+                count_total: counts.total,
+                count_processed: counts.processed,
+                count_with_errors: counts.has_issues,
                 total_url: None,
                 with_errors_url: None,
                 progress_plot_url: None,
@@ -279,13 +279,14 @@ pub async fn status_page(db: Db) -> Result<Template, AppError> {
 
         pub fn new_with_progress_plot(
             name: &'static str,
-            (count_total, count_with_errors): (i64, i64),
+            counts: EntityCount,
             progress_plot_url: Origin<'url>,
         ) -> Self {
             Self {
                 name,
-                count_total,
-                count_with_errors,
+                count_total: counts.total,
+                count_processed: counts.processed,
+                count_with_errors: counts.has_issues,
                 total_url: None,
                 with_errors_url: None,
                 progress_plot_url: Some(progress_plot_url),
@@ -294,15 +295,16 @@ pub async fn status_page(db: Db) -> Result<Template, AppError> {
 
         pub fn new_with_urls(
             name: &'static str,
-            (count_total, count_with_errors): (i64, i64),
+            counts: EntityCount,
             total_url: Origin<'url>,
             with_errors_url: Origin<'url>,
             progress_plot_url: Origin<'url>,
         ) -> Self {
             Self {
                 name,
-                count_total,
-                count_with_errors,
+                count_total: counts.total,
+                count_processed: counts.processed,
+                count_with_errors: counts.has_issues,
                 total_url: Some(total_url),
                 with_errors_url: Some(with_errors_url),
                 progress_plot_url: Some(progress_plot_url),
@@ -313,34 +315,34 @@ pub async fn status_page(db: Db) -> Result<Template, AppError> {
     let ingestible_counts = [
         IngestibleWithErrors::new_with_urls(
             "games",
-            counts.get("game").cloned().unwrap_or((0, 0)),
+            counts.get("game").cloned().unwrap_or_default(),
             uri!(games_page()),
             uri!(games_with_issues_page()),
             uri!(games_progress_plot()),
         ),
         IngestibleWithErrors::new_with_progress_plot(
             "player versions",
-            counts.get("player").cloned().unwrap_or((0, 0)),
+            counts.get("player").cloned().unwrap_or_default(),
             uri!(player_versions_progress_plot()),
         ),
         IngestibleWithErrors::new_with_progress_plot(
             "player feed events",
-            counts.get("player_feed").cloned().unwrap_or((0, 0)),
+            counts.get("player_feed_event").cloned().unwrap_or_default(),
             uri!(player_feed_events_progress_plot()),
         ),
         IngestibleWithErrors::new_with_progress_plot(
             "team versions",
-            counts.get("team").cloned().unwrap_or((0, 0)),
+            counts.get("team").cloned().unwrap_or_default(),
             uri!(team_versions_progress_plot()),
         ),
         IngestibleWithErrors::new_with_progress_plot(
             "team feed events",
-            counts.get("team_feed").cloned().unwrap_or((0, 0)),
+            counts.get("team_feed_event").cloned().unwrap_or_default(),
             uri!(team_feed_events_progress_plot()),
         ),
         IngestibleWithErrors::new_with_progress_plot(
             "time versions",
-            counts.get("time").cloned().unwrap_or((0, 0)),
+            counts.get("time").cloned().unwrap_or_default(),
             uri!(time_versions_progress_plot()),
         ),
     ];
@@ -574,83 +576,43 @@ fn svg_err(err: impl Debug) -> String {
     )
 }
 
-#[get("/games/progress_plot.svg")]
-pub async fn games_progress_plot(db: Db) -> (ContentType, String) {
-    let content = match db.run(|mut conn| db::games_progress(&mut conn)).await {
-        Ok(progress) => crate::web::plots::plot("Game", progress).unwrap_or_else(svg_err),
+pub async fn progress_plot(db: Db, kind: &'static str, label: &str) -> (ContentType, String) {
+    let content = match db.run(|mut conn| db::progress(&mut conn, kind)).await {
+        Ok(progress) => crate::web::plots::plot(label, progress).unwrap_or_else(svg_err),
         Err(err) => svg_err(err),
     };
 
     (ContentType::SVG, content)
+}
+
+#[get("/games/progress_plot.svg")]
+pub async fn games_progress_plot(db: Db) -> (ContentType, String) {
+    progress_plot(db, "game", "Game").await
 }
 
 #[get("/player_versions/progress_plot.svg")]
 pub async fn player_versions_progress_plot(db: Db) -> (ContentType, String) {
-    let content = match db
-        .run(|mut conn| db::versions_progress("player", &mut conn))
-        .await
-    {
-        Ok(progress) => crate::web::plots::plot("Player version", progress).unwrap_or_else(svg_err),
-        Err(err) => svg_err(err),
-    };
-
-    (ContentType::SVG, content)
+    progress_plot(db, "player", "Player version").await
 }
 
 #[get("/player_feed_events/progress_plot.svg")]
 pub async fn player_feed_events_progress_plot(db: Db) -> (ContentType, String) {
-    let content = match db
-        .run(|mut conn| db::feed_events_progress("player", &mut conn))
-        .await
-    {
-        Ok(progress) => {
-            crate::web::plots::plot("Player feed event", progress).unwrap_or_else(svg_err)
-        }
-        Err(err) => svg_err(err),
-    };
-
-    (ContentType::SVG, content)
+    progress_plot(db, "player_feed_event", "Player feed event").await
 }
 
 #[get("/team_versions/progress_plot.svg")]
 pub async fn team_versions_progress_plot(db: Db) -> (ContentType, String) {
-    let content = match db
-        .run(|mut conn| db::versions_progress("team", &mut conn))
-        .await
-    {
-        Ok(progress) => crate::web::plots::plot("Team version", progress).unwrap_or_else(svg_err),
-        Err(err) => svg_err(err),
-    };
-
-    (ContentType::SVG, content)
+    progress_plot(db, "team", "Team version").await
 }
 
 #[get("/team_feed_events/progress_plot.svg")]
 pub async fn team_feed_events_progress_plot(db: Db) -> (ContentType, String) {
-    let content = match db
-        .run(|mut conn| db::feed_events_progress("team", &mut conn))
-        .await
-    {
-        Ok(progress) => {
-            crate::web::plots::plot("Team feed event", progress).unwrap_or_else(svg_err)
-        }
-        Err(err) => svg_err(err),
-    };
-
-    (ContentType::SVG, content)
+    progress_plot(db, "team_feed_event", "Team feed event").await
 }
 
 #[get("/time_versions/progress_plot.svg")]
 pub async fn time_versions_progress_plot(db: Db) -> (ContentType, String) {
-    let content = match db
-        .run(|mut conn| db::versions_progress("time", &mut conn))
-        .await
-    {
-        Ok(progress) => crate::web::plots::plot("Time version", progress).unwrap_or_else(svg_err),
-        Err(err) => svg_err(err),
-    };
-
-    (ContentType::SVG, content)
+    progress_plot(db, "time", "Time version").await
 }
 
 #[get("/")]

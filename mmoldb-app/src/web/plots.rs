@@ -49,6 +49,12 @@ pub fn plot(
         fn processed_total(bucket: &ProgressBucket) -> i64 {
             bucket.processed_total
         }
+        fn skipped_total(bucket: &ProgressBucket) -> i64 {
+            bucket.skipped_total
+        }
+        fn with_issues_total(bucket: &ProgressBucket) -> i64 {
+            bucket.with_issues_total
+        }
 
         let lines = [
             (
@@ -60,6 +66,16 @@ pub fn plot(
                 "Processed",
                 BLUE,
                 processed_total as fn(&ProgressBucket) -> i64,
+            ),
+            (
+                "Skipped",
+                RGBColor(0, 150, 200),
+                skipped_total as fn(&ProgressBucket) -> i64,
+            ),
+            (
+                "With issues",
+                RED,
+                with_issues_total as fn(&ProgressBucket) -> i64,
             ),
         ];
 

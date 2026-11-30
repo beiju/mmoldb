@@ -25,7 +25,7 @@ use mmolb_parsing::enums::Day;
 use serde::Serialize;
 use std::iter;
 use thiserror::Error;
-use tracing::{debug, info, trace, warn};
+use tracing::{debug, error, info, trace, warn};
 // First-party imports
 use crate::event_detail::{EventDetail, IngestLog};
 use crate::models::{
@@ -107,35 +107,57 @@ pub fn feed_event_versions_count(conn: &mut PgConnection, of_kind: &str) -> Quer
         .get_result(conn)
 }
 
-pub fn entity_counts(conn: &mut PgConnection) -> QueryResult<HashMap<String, (i64, i64)>> {
-    #[derive(QueryableByName)]
-    pub struct IssueCounts {
-        #[diesel(sql_type = Text)]
-        pub kind: String,
-        #[diesel(sql_type = Nullable<BigInt>)]
-        pub entities_with_issues: Option<i64>,
-        #[diesel(sql_type = Nullable<BigInt>)]
-        pub count: Option<i64>,
+#[derive(Default, Clone)]
+pub struct EntityCount {
+    pub total: i64,
+    pub processed: i64, // subset of total
+    pub has_issues: i64, // subset of processed
+}
+
+pub fn entity_counts(conn: &mut PgConnection) -> QueryResult<HashMap<String, EntityCount>> {
+    use crate::info_schema::info::ingest_counts;
+
+    let rows = ingest_counts::table
+        .group_by((
+            ingest_counts::kind,
+            ingest_counts::processed,
+            ingest_counts::has_issues,
+        ))
+        .select((
+            ingest_counts::kind,
+            ingest_counts::processed,
+            ingest_counts::has_issues,
+            // using the dsl sum yields a Numeric type which doesn't correspond to any builtin type
+            diesel::dsl::sql::<diesel::sql_types::Nullable<diesel::sql_types::BigInt>>(
+                "CAST(SUM(count) AS BIGINT)"
+            ),
+        ))
+        .load::<(Option<String>, Option<bool>, Option<bool>, Option<i64>)>(conn)?;
+
+    let mut result = HashMap::new();
+    for (kind, processed, has_issues, count) in rows {
+        // these should never be null, but diesel can't tell that
+        let Some(kind) = kind else { continue; };
+        let Some(processed) = processed else { continue; };
+        let Some(has_issues) = has_issues else { continue; };
+        let Some(count) = count else { continue; };
+
+        // Not sure why my IDE can deduce this type but the complier can't
+        let val: &mut EntityCount = result.entry(kind).or_default();
+        val.total += count;
+        if processed {
+            val.processed += count;
+            if has_issues {
+                val.has_issues += count;
+            }
+        } else {
+            if has_issues {
+                error!("This ingest count is for unprocessed values with issues, which isn't possible");
+            }
+        }
     }
 
-    let results = sql_query(
-        "
-        select coalesce(ewi.kind, e.kind) as kind, ewi.entities_with_issues, e.count
-        from info.entities_with_issues_count ewi
-        full outer join info.entities_count e on e.kind=ewi.kind
-    ",
-    )
-    .get_results::<IssueCounts>(conn)?;
-
-    Ok(results
-        .into_iter()
-        .map(|r| {
-            (
-                r.kind,
-                (r.count.unwrap_or(0), r.entities_with_issues.unwrap_or(0)),
-            )
-        })
-        .collect())
+    Ok(result)
 }
 
 pub fn get_game_ingest_start_cursor(
@@ -1983,7 +2005,9 @@ pub struct ProgressBucket {
     pub bucket_start: DateTime<Utc>,
     pub raw_total: i64,
     pub processed_total: i64,
-    // TODO skipped total and error total?
+    // skipped is a subset of processed; we processed it by identifying that it was safe to skip
+    pub skipped_total: i64,
+    pub with_issues_total: i64,
 }
 
 pub struct Progress {
@@ -1999,225 +2023,98 @@ pub struct DbProgressEntry {
     #[diesel(sql_type = BigInt)]
     pub count: i64,
 }
+pub fn progress(conn: &mut PgConnection, kind: &str) -> QueryResult<Progress> {
+    use crate::info_schema::info::ingest_counts;
+    use diesel::dsl::sql;
 
-pub fn games_progress(conn: &mut PgConnection) -> QueryResult<Progress> {
-    // use crate::schema::data_schema::data::entities::dsl as entities_dsl;
+    // Using a transaction because the value of now() is guaranteed to be the same
+    // everywhere in a transaction
+    let (history_start, history_end, data) = conn.transaction(|conn| {
+        let history_start: NaiveDateTime = diesel::select(sql::<Timestamp>("info.start_of_history()"))
+            .get_result(conn)?;
 
-    let history_start = DateTime::parse_from_rfc3339("2025-04-22T20:14:09.908000Z")
-        .unwrap()
-        .to_utc();
-    let history_end = Utc::now();
-    let num_buckets = 800;
-    let time_step = (history_end - history_start) / num_buckets;
+        let history_end: NaiveDateTime = diesel::select(sql::<Timestamp>("now()"))
+            .get_result(conn)?;
 
-    // let date_bucket_expr = timespan_bucket(entities_dsl::valid_from, history_start.naive_utc(), time_step);
-    // let results = entities_dsl::entities
-    //     .filter(entities_dsl::kind.eq("game"))
-    //     .group_by(date_bucket_expr)
-    //     .select((date_bucket_expr, count_star()))
-    //     .get_results::<(i32, i64)>(conn)?;
+        let data = ingest_counts::table
+            .filter(ingest_counts::kind.eq(kind))
+            .group_by((
+                ingest_counts::bucket_index,
+                ingest_counts::processed,
+                ingest_counts::skipped,
+                ingest_counts::has_issues,
+            ))
+            .select((
+                ingest_counts::bucket_index,
+                ingest_counts::processed,
+                ingest_counts::skipped,
+                ingest_counts::has_issues,
+                // using the dsl sum yields a Numeric type which doesn't correspond to any builtin type
+                diesel::dsl::sql::<Nullable<BigInt>>("CAST(SUM(count) AS BIGINT)"),
+            ))
+            .load::<(Option<i32>, Option<bool>, Option<bool>, Option<bool>, Option<i64>)>(conn)?;
 
-    let mut buckets = vec![(0, 0); num_buckets as usize];
-    let q = sql_query(
-        "
-        select
-            timespan_bucket(valid_from, $1, $2) as bucket_index,
-            count(*) as count
-        from data.entities
-        group by bucket_index
-        order by bucket_index
-    ",
-    )
-    .bind::<Timestamp, _>(history_start.naive_utc())
-    .bind::<Interval, _>(time_step);
-    println!("{}", diesel::debug_query::<diesel::pg::Pg, _>(&q));
-    let progress_entries = q.get_results::<DbProgressEntry>(conn)?;
+        Ok::<_, QueryError>((history_start, history_end, data))
+    })?;
 
-    for progress_entry in progress_entries {
-        // Race conditions can get us buckets that are past the max. We discard them
-        if let Some(entry) = buckets.get_mut(progress_entry.bucket_index as usize) {
-            entry.0 = progress_entry.count;
-        }
-    }
-    let q = sql_query(
-        "
-        select
-            timespan_bucket(from_version, $1, $2) as bucket_index,
-            count(*) as count
-        from data.games
-        group by bucket_index
-        order by bucket_index
-    ",
-    )
-    .bind::<Timestamp, _>(history_start.naive_utc())
-    .bind::<Interval, _>(time_step);
-    println!("{}", diesel::debug_query::<diesel::pg::Pg, _>(&q));
-    let progress_entries = q.get_results::<DbProgressEntry>(conn)?;
+    let history_start = history_start.and_utc();
+    let history_end = history_end.and_utc();
 
-    for progress_entry in progress_entries {
-        // Race conditions can get us buckets that are past the max. We discard them
-        if let Some(entry) = buckets.get_mut(progress_entry.bucket_index as usize) {
-            entry.1 = progress_entry.count;
-        }
-    }
+    let dt = (history_end - history_start) / 800;
+    let buckets = (0..800).into_iter()
+        .map(|bucket_index| ProgressBucket {
+            bucket_start: history_start + dt * bucket_index,
+            raw_total: 0,
+            processed_total: 0,
+            skipped_total: 0,
+            with_issues_total: 0,
+        })
+        .collect();
 
-    Ok(Progress {
+    let mut progress = Progress {
         history_start,
         history_end,
-        buckets: buckets
-            .into_iter()
-            .enumerate()
-            .map(
-                |(bucket_index, (raw_total, processed_total))| ProgressBucket {
-                    bucket_start: history_start + time_step * bucket_index as i32,
-                    raw_total,
-                    processed_total,
-                },
-            )
-            .collect(),
-    })
-}
+        buckets,
+    };
 
-pub fn versions_progress(kind: &str, conn: &mut PgConnection) -> QueryResult<Progress> {
-    let history_start = DateTime::parse_from_rfc3339("2025-04-22T20:14:09.908000Z")
-        .unwrap()
-        .to_utc();
-    let history_end = Utc::now();
-    let num_buckets = 800;
-    let time_step = (history_end - history_start) / num_buckets;
+    for (bucket_index, processed, skipped, has_issues, count) in data {
+        // these should never be null, but diesel can't tell that
+        let Some(bucket_index) = bucket_index else { continue; };
+        let Some(processed) = processed else { continue; };
+        let Some(skipped) = skipped else { continue; };
+        let Some(has_issues) = has_issues else { continue; };
+        let Some(count) = count else { continue; };
 
-    let mut buckets = vec![(0, 0); num_buckets as usize];
-    let progress_entries = sql_query(
-        "
-        select
-            timespan_bucket(valid_from, $1, $2) as bucket_index,
-            count(*) as count
-        from data.versions
-        where kind=$3
-        group by bucket_index
-        order by bucket_index
-    ",
-    )
-    .bind::<Timestamp, _>(history_start.naive_utc())
-    .bind::<Interval, _>(time_step)
-    .bind::<Text, _>(kind)
-    .get_results::<DbProgressEntry>(conn)?;
+        // why can't this type be deduced?
+        let Some(bucket) = progress.buckets.get_mut(bucket_index as usize) else {
+            warn!("Ignoring query result for out-of-bounds bucket {bucket_index} with {count} entries");
+            continue;
+        };
 
-    for progress_entry in progress_entries {
-        // Race conditions can get us buckets that are past the max. We discard them
-        if let Some(entry) = buckets.get_mut(progress_entry.bucket_index as usize) {
-            entry.0 = progress_entry.count;
-        }
-    }
-    let progress_entries = sql_query(
-        "
-        select
-            timespan_bucket(valid_from, $1, $2) as bucket_index,
-            count(*) as count
-        from data.versions_processed
-        where kind=$3
-        group by bucket_index
-        order by bucket_index
-    ",
-    )
-    .bind::<Timestamp, _>(history_start.naive_utc())
-    .bind::<Interval, _>(time_step)
-    .bind::<Text, _>(kind)
-    .get_results::<DbProgressEntry>(conn)?;
-
-    for progress_entry in progress_entries {
-        // Race conditions can get us buckets that are past the max. We discard them
-        if let Some(entry) = buckets.get_mut(progress_entry.bucket_index as usize) {
-            entry.1 = progress_entry.count;
+        bucket.raw_total += count;
+        if processed {
+            bucket.processed_total += count;
+            if skipped {
+                bucket.skipped_total += count;
+                if has_issues {
+                    warn!("Got {count} entries that were both skipped and had issues, which shouldn't happen");
+                }
+            }
+            if has_issues {
+                bucket.with_issues_total += count;
+                if skipped {
+                    warn!("Got {count} entries that were both skipped and had issues, which shouldn't happen");
+                }
+            }
+        } else if skipped {
+            warn!("Got {count} entries that were skipped but not processed, which shouldn't happen");
+        } else if has_issues {
+            warn!("Got {count} entries that had issues but were not processed, which shouldn't happen");
         }
     }
 
-    Ok(Progress {
-        history_start,
-        history_end,
-        buckets: buckets
-            .into_iter()
-            .enumerate()
-            .map(
-                |(bucket_index, (raw_total, processed_total))| ProgressBucket {
-                    bucket_start: history_start + time_step * bucket_index as i32,
-                    raw_total,
-                    processed_total,
-                },
-            )
-            .collect(),
-    })
-}
+    Ok(progress)
 
-pub fn feed_events_progress(subject_type: &str, conn: &mut PgConnection) -> QueryResult<Progress> {
-    let history_start = DateTime::parse_from_rfc3339("2025-04-22T20:14:09.908000Z")
-        .unwrap()
-        .to_utc();
-    let history_end = Utc::now();
-    let num_buckets = 800;
-    let time_step = (history_end - history_start) / num_buckets;
-
-    let mut buckets = vec![(0, 0); num_buckets as usize];
-    let progress_entries = sql_query(
-        "
-        select
-            timespan_bucket(timestamp, $1, $2) as bucket_index,
-            count(*) as count
-        from data.feed_events
-        where subject_type=$3
-        group by bucket_index
-        order by bucket_index
-    ",
-    )
-    .bind::<Timestamp, _>(history_start.naive_utc())
-    .bind::<Interval, _>(time_step)
-    .bind::<Text, _>(subject_type)
-    .get_results::<DbProgressEntry>(conn)?;
-
-    for progress_entry in progress_entries {
-        // Race conditions can get us buckets that are past the max. We discard them
-        if let Some(entry) = buckets.get_mut(progress_entry.bucket_index as usize) {
-            entry.0 = progress_entry.count;
-        }
-    }
-    let progress_entries = sql_query(
-        "
-        select
-            timespan_bucket(timestamp, $1, $2) as bucket_index,
-            count(*) as count
-        from data.feed_events_processed
-        where subject_type=$3
-        group by bucket_index
-        order by bucket_index
-    ",
-    )
-    .bind::<Timestamp, _>(history_start.naive_utc())
-    .bind::<Interval, _>(time_step)
-    .bind::<Text, _>(subject_type)
-    .get_results::<DbProgressEntry>(conn)?;
-
-    for progress_entry in progress_entries {
-        // Race conditions can get us buckets that are past the max. We discard them
-        if let Some(entry) = buckets.get_mut(progress_entry.bucket_index as usize) {
-            entry.1 = progress_entry.count;
-        }
-    }
-
-    Ok(Progress {
-        history_start,
-        history_end,
-        buckets: buckets
-            .into_iter()
-            .enumerate()
-            .map(
-                |(bucket_index, (raw_total, processed_total))| ProgressBucket {
-                    bucket_start: history_start + time_step * bucket_index as i32,
-                    raw_total,
-                    processed_total,
-                },
-            )
-            .collect(),
-    })
 }
 
 #[derive(Debug, Error)]

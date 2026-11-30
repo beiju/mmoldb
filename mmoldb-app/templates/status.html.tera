@@ -17,9 +17,9 @@
         {% for ingestible in ingestibles %}
             <li class="status-item">
                 {% if ingestible.total_url %}
-                <a href="{{ ingestible.total_url }}">{{ ingestible.count_total | num_format }} total {{ ingestible.name }}</a>
+                <a href="{{ ingestible.total_url }}">{{ ingestible.count_processed | num_format }} processed of {{ ingestible.count_total | num_format }} total {{ ingestible.name }}</a>
                 {% else %}
-                    <a>{{ ingestible.count_total | num_format }} total {{ ingestible.name }}</a>
+                    <a>{{ ingestible.count_processed | num_format }} processed of {{ ingestible.count_total | num_format }} total {{ ingestible.name }}</a>
                 {% endif %}
                 {% if ingestible.count_with_errors > 0 %}
                     &mdash;
