@@ -5,16 +5,25 @@
 file = "mmoldb-db/src/schema/data_schema.rs"
 schema = "data"
 custom_type_derives = ["diesel::query_builder::QueryId", "Clone"]
+include_views = true
+generate_rust_enum_definitions = true
+# This table has very many columns, and compiling it requires diesel's
+# 128-column-tables feature, which slows down compliation
+filter = { except_tables = ["player_versions_extended"] }
 
 [print_schema.taxa]
 file = "mmoldb-db/src/schema/taxa_schema.rs"
 schema = "taxa"
 custom_type_derives = ["diesel::query_builder::QueryId", "Clone"]
+include_views = true
+generate_rust_enum_definitions = true
 
 [print_schema.info]
 file = "mmoldb-db/src/schema/info_schema.rs"
 schema = "info"
 custom_type_derives = ["diesel::query_builder::QueryId", "Clone"]
+include_views = true
+generate_rust_enum_definitions = true
 
 [migrations_directory]
 dir = "/workspaces/mmoldb/migrations"
