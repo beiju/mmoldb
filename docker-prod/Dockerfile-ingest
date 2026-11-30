@@ -44,5 +44,6 @@ COPY --from=builder /app/target/release/mmoldb-ingest /mmoldb-ingest
 WORKDIR /app
 COPY ../MMOLDB.toml /app
 COPY ../known-game-ids.txt /app
+COPY ../lost_feed_event_versions.csv /app
 
 CMD [ "/mmoldb-ingest" ]
