@@ -129,7 +129,7 @@ pub async fn game_page(mmolb_game_id: String, db: Db) -> Result<Template, AppErr
     };
 
     Ok(Template::render(
-        "game",
+        "game.html",
         context! {
             index_url: uri!(index_page()),
             game: game,
@@ -157,7 +157,7 @@ async fn paginated_games(after_game_id: Option<String>, db: Db) -> Result<Templa
         .await?;
 
     Ok(Template::render(
-        "games",
+        "games.html",
         paginated_games_context(
             page,
             |game_id| uri!(paginated_games_page(game_id)).to_string(),
@@ -218,7 +218,7 @@ async fn paginated_games_with_issues(
         .await?;
 
     Ok(Template::render(
-        "games",
+        "games.html",
         paginated_games_context(
             page,
             |game_id| uri!(paginated_games_with_issues_page(game_id)).to_string(),
@@ -232,7 +232,7 @@ pub async fn debug_no_games_page() -> Result<Template, AppError> {
     let games = Vec::new();
 
     Ok(Template::render(
-        "games",
+        "games.html",
         context! {
             index_url: uri!(index_page()),
             subhead: "[debug] No games",
@@ -346,7 +346,7 @@ pub async fn status_page(db: Db) -> Result<Template, AppError> {
     ];
 
     Ok(Template::render(
-        "status",
+        "status.html",
         context! {
             index_url: uri!(index_page()),
             pages: &*PAGES,
@@ -474,7 +474,7 @@ pub async fn health_page(db: Db) -> Result<Template, AppError> {
         .await?;
 
     Ok(Template::render(
-        "health",
+        "health.html",
         context! {
             index_url: uri!(index_page()),
             pages: &*PAGES,
@@ -524,7 +524,7 @@ pub async fn records_page(records: &State<RecordsCache>) -> Result<Template, App
     });
 
     Ok(Template::render(
-        "records",
+        "records.html",
         context! {
             index_url: uri!(index_page()),
             pages: &*PAGES,
@@ -547,7 +547,7 @@ pub async fn lists_page(db: Db) -> Result<Template, AppError> {
     );
 
     Ok(Template::render(
-        "lists",
+        "lists.html",
         context! {
             index_url: uri!(index_page()),
             pages: &*PAGES,
@@ -656,7 +656,7 @@ pub async fn time_versions_progress_plot(db: Db) -> (ContentType, String) {
 #[get("/")]
 pub async fn index_page() -> Template {
     Template::render(
-        "index",
+        "index.html",
         context! {
             index_url: uri!(index_page()),
             pages: &*PAGES,

@@ -110,7 +110,7 @@ pub async fn docs_page() -> Result<Template, AppError> {
     schemata.sort_by_key(|s| s.display_order.unwrap_or(usize::MAX));
 
     Ok(Template::render(
-        "docs",
+        "docs.html",
         context! {
             index_url: uri!(index_page()),
             pages: &*PAGES,
@@ -129,7 +129,7 @@ pub async fn docs_schema_page(schema_name: &str) -> Result<Template, AppError> {
         toml::from_slice(schema_file.contents()).map_err(DocsError::CouldntDeserializeDocsFile)?;
 
     Ok(Template::render(
-        "docs_table",
+        "docs_table.html",
         context! {
             index_url: uri!(index_page()),
             status_url: uri!(status_page()),
@@ -146,7 +146,7 @@ pub async fn docs_debug_page(table_name: String, db: Db) -> Result<Template, App
         .await?;
 
     Ok(Template::render(
-        "json_renderer",
+        "json_renderer.html",
         context! {
             data: data,
         },

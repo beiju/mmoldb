@@ -1,11 +1,9 @@
 {# TODO: There's now a PaginatedGamesContext struct in pages.rs, this macro should just accept that instead of its three constituent parts separately #}
-{% import "macros" as macros %}
-
-{% macro games(games, previous_page_url, next_page_url) %}
+{% component games(games, previous_page_url, next_page_url) %}
 {% for game in games %}
     <li class="game">
         <a href="{{ game.uri }}">
-            {{ macros::season_day(season=game.season, day=game.day) }}:
+            {{ <season_day season={game.season} day={game.day} /> }}:
             {{ game.away_team_emoji }} {{ game.away_team_name }}
             @
             {{ game.home_team_emoji }} {{ game.home_team_name }}
@@ -38,4 +36,4 @@
     </div>
 {% endif %}
 
-{% endmacro %}
+{% endcomponent %}

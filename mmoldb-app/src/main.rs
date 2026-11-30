@@ -6,31 +6,20 @@ use num_format::{Locale, ToFormattedString};
 use rocket::fairing::AdHoc;
 use rocket::figment::map;
 use rocket::{Build, Rocket, figment, launch};
-use rocket_dyn_templates::Template;
-use rocket_dyn_templates::tera::Value;
+use rocket_dyn_templates::tera::{Kwargs, State, TeraResult, Value};
+use rocket_dyn_templates::Templating;
 use rocket_sync_db_pools::database as sync_database;
 use rocket_sync_db_pools::diesel::PgConnection;
-use std::collections::HashMap;
 
 #[sync_database("mmoldb")]
 struct Db(PgConnection);
 
-struct NumFormat;
-
-impl rocket_dyn_templates::tera::Filter for NumFormat {
-    fn filter(
-        &self,
-        value: &Value,
-        _args: &HashMap<String, Value>,
-    ) -> rocket_dyn_templates::tera::Result<Value> {
-        if let Value::Number(num) = value {
-            if let Some(n) = num.as_i64() {
-                return Ok(n.to_formatted_string(&Locale::en).into());
-            }
-        }
-
-        Ok(value.clone())
+pub(crate) fn num_format(value: Value, _: Kwargs, _: &State) -> TeraResult<Value> {
+    if let Some(n) = value.as_i64() {
+        return Ok(n.to_formatted_string(&Locale::en).into());
     }
+
+    Ok(value)
 }
 
 async fn run_migrations(rocket: Rocket<Build>) -> Rocket<Build> {
@@ -66,8 +55,9 @@ fn rocket() -> _ {
         .mount("/", web::routes())
         .mount("/api", api::routes())
         .mount("/static", rocket::fs::FileServer::from("./static"))
-        .attach(Template::custom(|engines| {
-            engines.tera.register_filter("num_format", NumFormat);
+        .attach(Templating::init(|engines| {
+            engines.tera.register_filter("num_format", num_format);
+            engines.tera.register_filter("json_encode", tera_contrib::json::json_encode);
         }))
         .attach(Db::fairing())
         .attach(AdHoc::on_ignite("Migrations", run_migrations))

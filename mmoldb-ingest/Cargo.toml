@@ -22,7 +22,7 @@ chrono-humanize = "0.2.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_default = "0.2.0"
 itertools = "0.15.0"
-strum = "0.27.2"
+strum = "0.28.0"
 hashbrown = "0.17.1"
 rayon = "1.12.0"
 figment = { version = "0.10.19", features = ["env", "toml"] }

@@ -263,7 +263,7 @@ pub async fn player(
     let batting_outcomes = outcomes(player_all.batting_outcomes, taxa, &averages, None);
 
     Ok(Template::render(
-        "player",
+        "player.html",
         context! {
             index_url: uri!(index_page()),
             season,

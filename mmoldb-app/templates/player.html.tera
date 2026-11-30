@@ -1,6 +1,4 @@
-{% import "macros" as macros %}
-
-{% macro format_outcomes(outcomes, label, season, only_slot="") %}
+{% component format_outcomes(outcomes, label, season, only_slot="") %}
     {% if outcomes.outcomes %}
         <br />
         {% if season %}
@@ -37,7 +35,7 @@
             {% endfor %}
         </ul>
     {% endif %}
-{% endmacro display_logs %}
+{% endcomponent %}
 
 <!DOCTYPE html>
 <html lang="en">
@@ -88,9 +86,9 @@
                     {% endfor %}
                 </ul>
             {% endif %}
-            {{ self::format_outcomes(outcomes=pitching_outcomes, label="Pitching", season=season) }}
-            {{ self::format_outcomes(outcomes=fielding_outcomes, label="Fielding", season=season, only_slot=player.slot) }}
-            {{ self::format_outcomes(outcomes=batting_outcomes, label="Batting", season=season) }}
+                {{ <format_outcomes outcomes={pitching_outcomes} label="Pitching" season={season} /> }}
+                {{ <format_outcomes outcomes={fielding_outcomes} label="Fielding" season={season} only_slot={player.slot} /> }}
+                {{ <format_outcomes outcomes={batting_outcomes} label="Batting" season={season} /> }}
             <br />If there's anything else you want to see, request it in the MMOLDB
             <a href="https://github.com/beiju/mmoldb/issues">Github</a> or
             <a href="https://discord.com/channels/1136709081319604324/1366497767090028554">Discord channel</a>.

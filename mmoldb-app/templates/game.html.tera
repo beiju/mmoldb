@@ -1,14 +1,12 @@
-{% import "macros" as macros %}
-
-{% macro display_logs(logs) %}
+{% component display_logs(logs) %}
     {% if logs %}
         <ul class="logs">
             {% for log in logs %}
-                <li class="log {{ log.level }}">{{ log.text | linebreaksbr | safe }}</li>
+                <li class="log {{ log.level }}">{{ log.text | newlines_to_br | safe }}</li>
             {% endfor %}
         </ul>
     {% endif %}
-{% endmacro display_logs %}
+{% endcomponent display_logs %}
 
 <!DOCTYPE html>
 <html lang="en">
@@ -25,7 +23,7 @@
     <section class="card game-info">
         <h2 class="game-heading">Game {{ game.id }}</h2>
         <p class="game-metadata">
-            {{ macros::season_day(season=game.season, day=game.day) }}:
+            {{ <season_day season={game.season} day={game.day} /> }}:
             {{ game.away_team_emoji }} {{ game.away_team_name }}
             @
             {{ game.home_team_emoji }} {{ game.home_team_name }}
@@ -36,7 +34,7 @@
         <p class="game-api-link">
             <a href="{{ game.api_uri }}">API Response</a>
         </p>
-        {{ self::display_logs(logs=game.game_wide_logs) }}
+        {{ <display_logs logs={game.game_wide_logs} /> }}
     </section>
 
     <section class="card seamless game-events">
@@ -48,7 +46,7 @@
                     <a class="event-deep-link" href="{{ game.watch_uri }}?event={{ event.game_event_index }}">🔗</a>
                     {{ event.text | safe }}
                 </p>
-                {{ self::display_logs(logs=event.logs) }}
+                {{ <display_logs logs={event.logs} /> }}
             </li>
         {% endfor %}
         </ul>
