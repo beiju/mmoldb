@@ -46,7 +46,7 @@ impl<'r, 'o: 'r> Responder<'r, 'o> for AppError {
 
         let rendered = Template::show(
             req.rocket(),
-            "error",
+            "error.html",
             context! {
                 index_url: uri!(index_page()),
                 error_text: format!("{:}", self),

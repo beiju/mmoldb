@@ -76,7 +76,7 @@ pub struct OwningNewFeedEvent {
     pub data: serde_json::Value,
 }
 
-#[derive(Debug, Identifiable, Queryable, Selectable, QueryableByName)]
+#[derive(Debug, Identifiable, Queryable, Selectable, QueryableByName, Serialize)]
 #[diesel(table_name = crate::data_schema::data::feed_events)]
 #[diesel(check_for_backend(diesel::pg::Pg), primary_key(event_id, timestamp))]
 pub struct DbFeedEvent {
@@ -823,7 +823,7 @@ pub struct NewAuroraPhoto<'a> {
     pub player_name: &'a str,
 }
 
-#[derive(Debug, Identifiable, Queryable, Selectable, QueryableByName)]
+#[derive(Debug, Identifiable, Queryable, Selectable, QueryableByName, Serialize)]
 #[diesel(table_name = crate::info_schema::info::version_ingest_log)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 pub struct DbVersionIngestLog {

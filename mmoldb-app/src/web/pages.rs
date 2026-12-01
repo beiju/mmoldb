@@ -241,6 +241,56 @@ pub async fn debug_no_games_page() -> Result<Template, AppError> {
     ))
 }
 
+// Properly sentence casing arbitrary text is a problem that's more difficult
+// than is warranted solving here. Hard-code the expected values and fall back
+// to the input if anything else is passed.
+fn sentence_case_kind(kind: &str) -> &str {
+    match kind.to_lowercase().as_str() {
+        "player" => "Player",
+        "team" => "Team",
+        _ => kind
+    }
+}
+
+#[get("/events/<kind>")]
+pub async fn events_page(kind: String, db: Db) -> Result<Template, AppError> {
+    let subhead = format!("{} feed events", sentence_case_kind(&kind));
+
+    let events = db.run(move |conn| {
+        // TODO paginate
+        db::feed_events(conn, &kind, 50)
+    }).await?;
+
+    Ok(Template::render(
+        "events.html",
+        context! {
+            index_url: uri!(index_page()),
+            subhead: subhead,
+            events: events,
+        },
+    ))
+}
+
+#[get("/events-with-issues/<kind>")]
+pub async fn events_with_issues_page(kind: String, db: Db) -> Result<Template, AppError> {
+    let subhead = format!("{} feed events with issues", sentence_case_kind(&kind));
+
+    let events = db.run(move |conn| {
+        // TODO paginate
+        db::feed_events_with_issues(conn, &kind, 50)
+    }).await?;
+
+    Ok(Template::render(
+        "events.html",
+        context! {
+            index_url: uri!(index_page()),
+            subhead: subhead,
+            events: events,
+        },
+    ))
+}
+
+
 #[get("/status")]
 pub async fn status_page(db: Db) -> Result<Template, AppError> {
     let counts = db
@@ -325,9 +375,11 @@ pub async fn status_page(db: Db) -> Result<Template, AppError> {
             counts.get("player").cloned().unwrap_or_default(),
             uri!(player_versions_progress_plot()),
         ),
-        IngestibleWithErrors::new_with_progress_plot(
+        IngestibleWithErrors::new_with_urls(
             "player feed events",
             counts.get("player_feed_event").cloned().unwrap_or_default(),
+            uri!(events_page("player")),
+            uri!(events_with_issues_page("player")),
             uri!(player_feed_events_progress_plot()),
         ),
         IngestibleWithErrors::new_with_progress_plot(
@@ -335,9 +387,11 @@ pub async fn status_page(db: Db) -> Result<Template, AppError> {
             counts.get("team").cloned().unwrap_or_default(),
             uri!(team_versions_progress_plot()),
         ),
-        IngestibleWithErrors::new_with_progress_plot(
+        IngestibleWithErrors::new_with_urls(
             "team feed events",
             counts.get("team_feed_event").cloned().unwrap_or_default(),
+            uri!(events_page("team")),
+            uri!(events_with_issues_page("team")),
             uri!(team_feed_events_progress_plot()),
         ),
         IngestibleWithErrors::new_with_progress_plot(

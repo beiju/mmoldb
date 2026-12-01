@@ -19,6 +19,8 @@ pub fn routes() -> Vec<rocket::Route> {
         pages::paginated_games_with_issues_page,
         pages::debug_no_games_page,
         pages::game_page,
+        pages::events_page,
+        pages::events_with_issues_page,
         pages::debug_always_error_page,
         pages::records_page,
         pages::lists_page,

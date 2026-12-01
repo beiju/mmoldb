@@ -6,7 +6,7 @@ use crate::QueryError;
 use crate::data_schema::data::feed_event_versions::dsl as feed_event_versions_dsl;
 use crate::data_schema::data::feed_events::dsl as feed_events_dsl;
 use crate::data_schema::data::versions::dsl as versions_dsl;
-use crate::models::{NewFeedEvent, NewFeedEventVersion, NewVersion, OwningNewFeedEvent};
+use crate::models::{DbFeedEvent, DbVersionIngestLog, NewFeedEvent, NewFeedEventVersion, NewVersion, OwningNewFeedEvent};
 use chron::ChronEntity;
 use chrono::NaiveDateTime;
 use diesel::{PgConnection, prelude::*};
@@ -154,4 +154,91 @@ pub fn insert_lost_feed_events(
         .values(versions)
         .on_conflict_do_nothing()
         .execute(conn)
+}
+
+
+fn add_issues_to_feed_events(conn: &mut PgConnection, version_kind: &str, events: impl IntoIterator<Item = DbFeedEvent>, ids: &[String]) -> QueryResult<Vec<(DbFeedEvent, Vec<DbVersionIngestLog>)>> {
+    use crate::info_schema::info::version_ingest_log::dsl as vil_dsl;
+
+    // Note that it's not enough to de-distinct the query that returns ids_with_issues,
+    // because we want to also include info logs from events that have error logs
+    let mut logs_for_events_with_issues = vil_dsl::version_ingest_log
+        .filter(vil_dsl::kind.eq(&version_kind))
+        .filter(vil_dsl::entity_id.eq_any(ids))
+        .select(DbVersionIngestLog::as_select())
+        .order((
+            // The order must match that of events_with_issues so we can
+            // associate events with logs, BUT IN REVERSE BECAUSE WE'RE POPPING
+            vil_dsl::entity_id.desc(),
+            vil_dsl::valid_from.desc(),
+            // After that, order by log index for proper display (in reverse,
+            // because associating logs with events also reverses event order
+            vil_dsl::log_index.desc(),
+        ))
+        .get_results::<DbVersionIngestLog>(conn)?;
+
+    let events_and_logs = events.into_iter()
+        .map(|event| {
+            let mut logs_for_this_event = Vec::new();
+            while let Some(log) = logs_for_events_with_issues.pop_if(|l| l.entity_id == event.event_id) {
+                logs_for_this_event.push(log);
+            }
+            (event, logs_for_this_event)
+        })
+        .collect();
+
+    assert_eq!(logs_for_events_with_issues.len(), 0);
+
+    Ok(events_and_logs)
+}
+
+pub fn feed_events(
+    conn: &mut PgConnection,
+    kind: &str,
+    limit: i64,
+) -> QueryResult<Vec<(DbFeedEvent, Vec<DbVersionIngestLog>)>> {
+    let version_kind = format!("{kind}_feed");
+
+    let events = feed_events_dsl::feed_events
+        .select(DbFeedEvent::as_select())
+        // Ordering is important to associate events with logs
+        // Timestamp should be redundant but it can't hurt
+        .order((feed_events_dsl::event_id.asc(), feed_events_dsl::timestamp.asc()))
+        .limit(limit)
+        .get_results::<DbFeedEvent>(conn)?;
+
+    // TODO Do this without clone
+    let ids = events.iter().map(|event| event.event_id.clone()).collect::<Vec<_>>();
+
+    add_issues_to_feed_events(conn, &version_kind, events, &ids)
+}
+
+pub fn feed_events_with_issues(
+    conn: &mut PgConnection,
+    kind: &str,
+    limit: i64,
+) -> QueryResult<Vec<(DbFeedEvent, Vec<DbVersionIngestLog>)>> {
+    use crate::info_schema::info::version_ingest_log::dsl as vil_dsl;
+
+    let version_kind = format!("{kind}_feed");
+
+    // Don't know how to do CTE with diesel (or even if you can), so I'm doing it in the app logic
+    let ids_with_issues = vil_dsl::version_ingest_log
+        .filter(vil_dsl::kind.eq(&version_kind))
+        .filter(vil_dsl::log_level.lt(3))
+        .select(vil_dsl::entity_id)
+        .distinct()
+        .limit(limit)
+        .order(vil_dsl::entity_id.asc())
+        .get_results::<String>(conn)?;
+
+    let events_with_issues = feed_events_dsl::feed_events
+        .filter(feed_events_dsl::event_id.eq_any(&ids_with_issues))
+        .select(DbFeedEvent::as_select())
+        // Ordering is important to associate events with logs
+        // Timestamp should be redundant but it can't hurt
+        .order((feed_events_dsl::event_id.asc(), feed_events_dsl::timestamp.asc()))
+        .get_results::<DbFeedEvent>(conn)?;
+
+    add_issues_to_feed_events(conn, &version_kind, events_with_issues, &ids_with_issues)
 }

@@ -1,0 +1,44 @@
+{% component log_level_name(log_level) %}
+{% if log_level == 0 %}fatal{% elif log_level == 1 %}error{% elif log_level == 2 %}warning{% elif log_level == 3 %}info{% elif log_level == 4 %}debug{% elif log_level == 5 %}trace{% endif %}
+{% endcomponent %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>MMOLDB &mdash; {{ subhead }}</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/ingest.css" />
+    {# This page reuses a lot of game classes (for the log display) #}
+    <link rel="stylesheet" href="/static/game.css" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💽</text></svg>">
+</head>
+<body>
+    <h1 class="main-title card"><a href="{{ index_url }}">MMOLDB</a></h1>
+
+    <section class="card seamless">
+        <h1 class="seamless-subhead">{{ subhead }}</h1>
+        {% if events %}
+        <ul class="events">
+            {% for event in events %}
+            <li class="event">
+                <p class="event-text">{{ event[0].data.text }}</p>
+
+                {% if event[1] %}
+                <ul class="logs">
+                    {% for log in event[1] %}
+                    <li class="log {{ <log_level_name log_level={log.log_level} /> }}">{{ log.log_text }}</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+{#                 <pre>{{ event | json_encode(pretty = true) }}</pre> #}
+            </li>
+            {% endfor %}
+        </ul>
+        <p class="no-games">Note: Only the first 50 events are displayed</p>
+        {% else %}
+        <p class="no-games">No events</p>
+        {% endif %}
+    </section>
+</body>
+</html>
