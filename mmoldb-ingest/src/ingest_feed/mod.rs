@@ -296,8 +296,6 @@ pub async fn load_lost_feed_events() -> Result<Vec<OwningNewFeedEvent>, IngestFa
     while let Some(result) = records.next().await {
         let record: CsvRecord = result?;
         let data: serde_json::Value = serde_json::from_str(record.data_str.as_str())?;
-        println!("{:#?}", record);
-        println!("{:#?}", data);
 
         let subject_type = match record.kind.as_str() {
             "team_feed" => "team",
