@@ -22,6 +22,7 @@
         <ul class="events">
             {% for event in events %}
             <li class="event">
+                <p class="event-ident"><code>{{ event[0].subject_type }}</code> event <code>{{ event[0].event_id }}</code></p>
                 <p class="event-text">{{ event[0].data.text }}</p>
 
                 {% if event[1] %}

@@ -775,6 +775,7 @@ pub fn chron_player_feed_as_new<'a>(
         | ParsedPlayerFeedEventText::GreaterAugment { .. }
         | ParsedPlayerFeedEventText::RetractedGreaterAugment { .. }
         | ParsedPlayerFeedEventText::RetroactiveGreaterAugment { .. }
+        | ParsedPlayerFeedEventText::PlayerRenamed { .. }
         | ParsedPlayerFeedEventText::PlayerRelegated { .. }
         | ParsedPlayerFeedEventText::PlayerMoved { .. }
         | ParsedPlayerFeedEventText::PlayerGrewInEfflorescence { .. }
@@ -796,6 +797,7 @@ pub fn chron_player_feed_as_new<'a>(
         | ParsedPlayerFeedEventText::SweetRelief { .. }
         | ParsedPlayerFeedEventText::DefensiveShift { .. }
         | ParsedPlayerFeedEventText::GoingHome { .. }
+        | ParsedPlayerFeedEventText::CloseCall { .. }
         | ParsedPlayerFeedEventText::PlayerRebornWithNewPurpose { .. }
         | ParsedPlayerFeedEventText::PlayerRebornWithLesserDurability { .. }
         | ParsedPlayerFeedEventText::PlayerWonHomeRunChallenge { .. }
