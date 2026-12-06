@@ -1,4 +1,4 @@
-use crate::models::DbVersion;
+use crate::models::{DbPlayerVersion, DbVersion};
 use chron::{ChronEntity, ChronFeedEvent};
 use chrono::NaiveDateTime;
 use diesel::prelude::*;
@@ -36,6 +36,22 @@ pub async fn stream_unprocessed_versions(
                 data: v.data,
             }
         });
+
+    Ok(stream)
+}
+
+pub async fn stream_all_player_versions(
+    conn: &mut AsyncPgConnection,
+) -> QueryResult<impl Stream<Item = QueryResult<DbPlayerVersion>>> {
+    use crate::schema::data_schema::data::player_versions::dsl as pv_dsl;
+
+    let stream = pv_dsl::player_versions
+        // Callers of this function rely on the results being sorted by
+        // (valid_from, entity_id) with the highest id last
+        .order_by((pv_dsl::valid_from.asc(), pv_dsl::mmolb_player_id.asc()))
+        .select(DbPlayerVersion::as_select())
+        .load_stream::<DbPlayerVersion>(conn)
+        .await?;
 
     Ok(stream)
 }
