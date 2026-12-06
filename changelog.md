@@ -8,13 +8,17 @@ updates would be much slower.
 
 Contributors: WoofyJack, Ifhbiff, Centritide, Tuesday.
 
-Upcoming
---------
+2026-12-06
+----------
 - Restores some historical feed events that were lost in the migration to the
-  new MMOLB feed api. MMOLB's IDs for these events were never available. In 
-  MMOLDB they are given synthetic IDs formed by concatenating the subject type,
-  subject id, and timestamp.
+  new MMOLB feed API (these are events that were overwritten due to MMOLB bugs,
+  but we archived them before they disappeared). MMOLB's IDs for these events 
+  were never available. In MMOLDB they are given synthetic event IDs formed by 
+  concatenating the subject type, subject id, and timestamp. Event IDs 
+  themselves are fairly new, so this is unlikely to affect users.
 - Greatly speeds up the loading of the Status page.
+- Adds visualization for feed event errors. Most feed event errors do not 
+  affect data quality.
 - Supports Solar Eclipse weather and related feed events.
 
 2026-11-23
