@@ -1,14 +1,20 @@
-Deserialize support added:
-All Weather now grants half as many Tokens as Prosperity Weather.
-Prosperity Weather now grants twice as many tokens as before.
-Added support for 5 new Modifcations: Double Trouble, Surprise Strike
+s18:
+- check ballpark names in data.games (they're not announced at game start any more, but are available in the metadata)
+- handle the new tokens earnings message (i don't plan to store the breakdown)
+- validate the token_earnings field of games against the new token earnings message
+- add support for temporary mods
+    - current plan: new table with a game id, mod id, player id, and first event with / first event without event index pair
+    - source of truth (for corruption at least) is the event message, not metadata
+    - validate against temporary_modifications field in pitcher/batter/on_deck fields
+- add support for new corruption and wither events
+- handle new consumption contest subtype
+- support judgment weather
+    - current plan: same shape as cheers or balk messages, except attached to a half-inning instead of game event
+    - validate that a law happens between the start of an inning and that inning's first pitch
+- support ballpark relics
+    - current plan: just an array of taxa ids
 
-No support yet:
-Added Flood Weather: During Flood Weather, Players may occasionally be swept away by the rising waters. A Bench Player will take the place of the affected Player. Swept away Batters will return for their next Plate Appearance, and Pitchers return at the start of the next Inning.
-Reworked Party Weather: During Party Weather, Players may occasionally Party. Players that Party will become Friends, performing better when playing in any game their Friend is in. You can check which Players are Friends with any given Player on their Player page.
-Added support for 5 new Modifcations: Jetpack, Assassin, and Ascetic.
-
-
+older:
 - Add team mods, now that the Patreon-related team mods exist. Special-case
   the Hype team mod so that it never shows in MMOLDB.
 - Check to make sure games in the Ongoing state are re-ingested once they're done
@@ -17,7 +23,3 @@ Added support for 5 new Modifcations: Jetpack, Assassin, and Ascetic.
     - Docs need fixing, e.g. they refer to any equipment in your Accessory slot as
       a Ring and say that the effect types are Flat, Additive, and Multiplicative
       (now they're Flat and Multiplier)
-    - Add modified value calculation. Will require adding modification effects'
-      valid_from as breakpoints. Might need to replicate the logic from
-      data.modified_attribute_total, because using the function might cause O(n)
-      joins.
