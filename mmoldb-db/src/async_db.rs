@@ -1,4 +1,4 @@
-use crate::models::{DbPlayerVersion, DbVersion};
+use crate::models::{DbPlayerRecomposition, DbPlayerVersion, DbVersion};
 use chron::{ChronEntity, ChronFeedEvent};
 use chrono::NaiveDateTime;
 use diesel::prelude::*;
@@ -51,6 +51,22 @@ pub async fn stream_all_player_versions(
         .order_by((pv_dsl::valid_from.asc(), pv_dsl::mmolb_player_id.asc()))
         .select(DbPlayerVersion::as_select())
         .load_stream::<DbPlayerVersion>(conn)
+        .await?;
+
+    Ok(stream)
+}
+
+pub async fn stream_all_recompositions(
+    conn: &mut AsyncPgConnection,
+) -> QueryResult<impl Stream<Item = QueryResult<DbPlayerRecomposition>>> {
+    use crate::schema::data_schema::data::player_recompositions::dsl as pr_dsl;
+
+    let stream = pr_dsl::player_recompositions
+        // Callers of this function rely on the results being sorted by
+        // (time, entity_id) with the highest id last
+        .order_by((pr_dsl::time, pr_dsl::mmolb_player_id))
+        .select(DbPlayerRecomposition::as_select())
+        .load_stream::<DbPlayerRecomposition>(conn)
         .await?;
 
     Ok(stream)
