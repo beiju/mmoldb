@@ -2285,7 +2285,7 @@ dependencies = [
 [[package]]
 name = "mmolb_parsing"
 version = "0.63.0"
-source = "git+https://github.com/beiju/mmolb_parsing.git?branch=season-16#a1fa663bbad2c4a6e5eb0418b2e76b75ca119a4e"
+source = "git+https://github.com/beiju/mmolb_parsing.git?branch=season-16#d5d40697f7a85afade26df1816d5b0758eaca32a"
 dependencies = [
  "chrono",
  "indexmap 2.14.2",
@@ -2299,6 +2299,7 @@ dependencies = [
  "serde_with",
  "strum",
  "thiserror",
+ "thousands",
  "tracing",
  "uuid",
 ]
@@ -4214,6 +4215,12 @@ dependencies = [
  "quote",
  "syn 3.0.10",
 ]
+
+[[package]]
+name = "thousands"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3bf63baf9f5039dadc247375c29eb13706706cfde997d0330d05aa63a77d8820"
 
 [[package]]
 name = "thread_local"

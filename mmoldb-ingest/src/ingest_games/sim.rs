@@ -3242,7 +3242,7 @@ impl<'g> Game<'g> {
                 game_event!(
                     (previous_event, event),
                     [ParsedEventMessageDiscriminants::Ball]
-                    ParsedEventMessage::Ball { count, steals, cheer, aurora_photos, ejection, door_prizes, wither, efflorescence, assassinations } => {
+                    ParsedEventMessage::Ball { count, steals, cheer, aurora_photos, ejection, door_prizes, wither, efflorescence, assassinations, temporary_corruption, wither_eruption } => {
                         let assassinations = self.handle_assassinations(game_event_index, assassinations, ingest_logs); // assassinations happen first
 
                         self.state.count_balls += 1;
@@ -3279,7 +3279,7 @@ impl<'g> Game<'g> {
                             .build_some(self, batter_name, ingest_logs, TaxaEventType::Ball)
                     },
                     [ParsedEventMessageDiscriminants::Strike]
-                    ParsedEventMessage::Strike { strike, count, steals, cheer, aurora_photos, ejection, door_prizes, wither, efflorescence, surprise_strike, assassinations } => {
+                    ParsedEventMessage::Strike { strike, count, steals, cheer, aurora_photos, ejection, door_prizes, wither, efflorescence, surprise_strike, assassinations, temporary_corruption } => {
                         let assassinations = self.handle_assassinations(game_event_index, assassinations, ingest_logs); // assassinations happen first
 
                         self.state.count_strikes += 1;
@@ -3314,7 +3314,7 @@ impl<'g> Game<'g> {
                             })
                     },
                     [ParsedEventMessageDiscriminants::StrikeOut]
-                    ParsedEventMessage::StrikeOut { foul, batter, strike, steals, cheer, aurora_photos, ejection, wither, assassinations } => {
+                    ParsedEventMessage::StrikeOut { foul, batter, strike, steals, cheer, aurora_photos, ejection, wither, assassinations, temporary_corruption, wither_eruption } => {
                         let assassinations = self.handle_assassinations(game_event_index, assassinations, ingest_logs);
 
                         self.check_batter(batter_name, batter, ingest_logs);
@@ -3367,7 +3367,7 @@ impl<'g> Game<'g> {
                             .build_some(self, batter, ingest_logs, event_type)
                     },
                     [ParsedEventMessageDiscriminants::Foul]
-                    ParsedEventMessage::Foul { foul, steals, count, cheer, aurora_photos, door_prizes, wither, efflorescence, assassinations } => {
+                    ParsedEventMessage::Foul { foul, steals, count, cheer, aurora_photos, door_prizes, wither, efflorescence, assassinations, temporary_corruption } => {
                         let assassinations = self.handle_assassinations(game_event_index, assassinations, ingest_logs);
 
                         // Falsehoods...
@@ -3401,7 +3401,7 @@ impl<'g> Game<'g> {
                             })
                     },
                     [ParsedEventMessageDiscriminants::FairBall]
-                    ParsedEventMessage::FairBall { batter, fair_ball_type, destination, cheer, aurora_photos, door_prizes, efflorescence, assassinations } => {
+                    ParsedEventMessage::FairBall { batter, fair_ball_type, destination, cheer, aurora_photos, door_prizes, efflorescence, assassinations, wither_eruption, temporary_corruption } => {
                         let assassinations = self.handle_assassinations(game_event_index, assassinations, ingest_logs); // assassinations happen first
 
                         self.check_batter(batter_name, batter, ingest_logs);
@@ -3444,7 +3444,7 @@ impl<'g> Game<'g> {
                         None
                     },
                     [ParsedEventMessageDiscriminants::Walk]
-                    ParsedEventMessage::Walk { batter, advances, scores, cheer, aurora_photos, ejection, wither, assassinations } => {
+                    ParsedEventMessage::Walk { batter, advances, scores, cheer, aurora_photos, ejection, wither, assassinations, wither_eruption } => {
                         let assassinations = self.handle_assassinations(game_event_index, assassinations, ingest_logs);
 
                         self.check_batter(batter_name, batter, ingest_logs);

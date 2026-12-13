@@ -370,7 +370,7 @@ fn chron_player_as_new<'a>(
     let (birthday_type, birthday_day, birthday_superstar_day) =
         util::day_to_db(Some(&entity.data.birthday), taxa);
 
-    let get_modification_id = |modification: &mmolb_parsing::player::Modification| {
+    let get_modification_id = |modification: &mmolb_parsing::player::Modification<String>| {
         *modifications
             .get(&(
                 modification.name.as_str(),

@@ -40,6 +40,7 @@ pub fn chron_team_feed_as_new<'a>(
         // EndGameIncome doesn't have a link in the rendered text, but it does have one
         // in the metadata
         | ParsedTeamFeedEventText::EndGameIncome { .. }
+        | ParsedTeamFeedEventText::SourcedEndGameIncome { .. }
         // Same for pollen
         | ParsedTeamFeedEventText::EndGamePollen { .. } => {
             let game_link = feed_event.data
