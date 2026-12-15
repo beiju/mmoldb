@@ -7,13 +7,7 @@ use mmolb_parsing::enums::{
     TopBottom,
 };
 use mmolb_parsing::game::{EventBatterVersions, EventPitcherVersions, MaybePlayer};
-use mmolb_parsing::parsed_event::{
-    Assassination, AugmentedWeather, BaseSteal, BasicPitcherSwap, Cheer, ContainResult, DoorPrize,
-    Efflorescence, Ejection, EjectionReplacement, EmojiFood, EmojiPlayer, EmojiTeam,
-    FallingStarOutcome, FieldingAttempt, KnownBug, ParsedEventMessageDiscriminants,
-    PartyDurabilityLoss, PlacedPlayer, RunnerAdvance, RunnerOut, SnappedPhotos,
-    StartOfInningPitcher, WeatherConsumptionEvents, WitherResult, WitherStruggle,
-};
+use mmolb_parsing::parsed_event::{Assassination, AugmentedWeather, BaseSteal, BasicPitcherSwap, Cheer, ContainResult, DoorPrize, Efflorescence, Ejection, EjectionReplacement, EmojiFood, EmojiPlayer, EmojiTeam, EndGameIncome, FallingStarOutcome, FieldingAttempt, KnownBug, ParsedEventMessageDiscriminants, PartyDurabilityLoss, PlacedPlayer, RunnerAdvance, RunnerOut, SnappedPhotos, StartOfInningPitcher, WeatherConsumptionEvents, WitherResult, WitherStruggle};
 use mmolb_parsing::{MaybeRecognizedResult, ParsedEventMessage};
 use mmoldb_db::taxa::{AsInsertable, TaxaPitcherChangeSource, TaxaPollenCount};
 use mmoldb_db::taxa::{
@@ -2704,6 +2698,99 @@ impl<'g> Game<'g> {
         }
     }
 
+    fn handle_sourced_end_game_income(&mut self, incomes: &[EndGameIncome<&'g str>], ingest_logs: &mut IngestLogs) {
+        if incomes.len() < 2 {
+            ingest_logs.error(format!(
+                "Expected end game income to have at least 2 entries, but it had {}. \
+                The earned coins for this game may be incorrect.",
+                incomes.len(),
+            ));
+        }
+
+        // Assume that the first team is the winning team and the last team is the
+        // losing team. The call to handle_end_game_income will the
+        let Some(first) = incomes.first() else {
+            ingest_logs.error("End game income had 0 entries.");
+            return;
+        };
+
+        let Some(last) = incomes.last() else {
+            // This shouldn't ever fire because we already passed the first() check
+            ingest_logs.error("End game income had 0 entries.");
+            return;
+        };
+
+        let mut first_total = 0;
+        let mut last_total = 0;
+
+        for income in incomes {
+            match (income.team == first.team, income.team == last.team) {
+                (false, false) => {
+                    ingest_logs.error(format!(
+                        "Team {} did not match either the first team {} (assumed to be the winner) \
+                        nor the last team {} (assumed to be the loser). Who earned this income?",
+                        income.team, first.team, last.team
+                    ));
+                },
+                (false, true) => {
+                    ingest_logs.info(format!(
+                        "Attributing {} tokens of income from {} to the last team {} (assumed to \
+                        be the loser).",
+                        income.tokens, income.source, last.team,
+                    ));
+                    last_total += income.tokens;
+                }
+                (true, false) => {
+                    ingest_logs.info(format!(
+                        "Attributing {} tokens of income from {} to the first team {} (assumed to \
+                        be the winner).",
+                        income.tokens, income.source, first.team,
+                    ));
+                    first_total += income.tokens;
+                }
+                (true, true) => {
+                    ingest_logs.error(format!(
+                        "Team {} matched both the first team {} (assumed to be the winner) and the \
+                        last team {} (assumed to be the loser). Who earned this income?",
+                        income.team, first.team, last.team
+                    ));
+                }
+            }
+        }
+
+        if self.home_team().team_emoji != first.team.emoji {
+            ingest_logs.warn(format!(
+                "First team emoji from event text ({}) did not match stored home team emoji ({})",
+                first.team.emoji,
+                self.home_team().team_emoji,
+            ));
+        }
+        if self.home_team().team_name != first.team.name {
+            ingest_logs.warn(format!(
+                "First team name from event text ({}) did not match stored home team name ({})",
+                first.team.name,
+                self.home_team().team_name,
+            ));
+        }
+        if self.away_team().team_emoji != last.team.emoji {
+            ingest_logs.warn(format!(
+                "Last team emoji from event text ({}) did not match stored away team emoji ({})",
+                last.team.emoji,
+                self.away_team().team_emoji,
+            ));
+        }
+        if self.away_team().team_name != last.team.name {
+            ingest_logs.warn(format!(
+                "Last team name from event text ({}) did not match stored away team name ({})",
+                last.team.name,
+                self.away_team().team_name,
+            ));
+        }
+
+        *self.home_team_earned_coins.get_or_insert(0) += first_total as i32;
+        *self.away_team_earned_coins.get_or_insert(0) += last_total as i32;
+    }
+
     fn handle_end_game_income(
         &mut self,
         winning_team: &EmojiTeam<&'g str>,
@@ -2713,7 +2800,7 @@ impl<'g> Game<'g> {
         ingest_logs: &mut IngestLogs,
     ) {
         if self.state.home_score > self.state.away_score {
-            ingest_logs.info("Winning team should be the home team");
+            ingest_logs.info("Score indicates that the winning team is the home team");
             if self.home_team().team_emoji != winning_team.emoji {
                 ingest_logs.warn(format!(
                     "Winning team emoji from event text ({}) did not match stored home team emoji ({})",
@@ -2746,7 +2833,7 @@ impl<'g> Game<'g> {
             *self.home_team_earned_coins.get_or_insert(0) += winning_team_income as i32;
             *self.away_team_earned_coins.get_or_insert(0) += losing_team_income as i32;
         } else {
-            ingest_logs.info("Winning team should be the away team");
+            ingest_logs.info("Score indicates that the winning team is the away team");
             if self.away_team().team_emoji != winning_team.emoji {
                 ingest_logs.warn(format!(
                     "Winning team emoji from event text ({}) did not match stored away team emoji ({})",
@@ -4734,6 +4821,12 @@ impl<'g> Game<'g> {
                             self.away.team_emoji, self.away.team_name,
                         ));
                     }
+                    None
+                },
+                [ParsedEventMessageDiscriminants::SourcedEndGameIncome]
+                ParsedEventMessage::SourcedEndGameIncome(incomes) => {
+                    // tee bee aitch this is only a function so i can early-return from it
+                    self.handle_sourced_end_game_income(incomes, ingest_logs);
                     None
                 },
                 [ParsedEventMessageDiscriminants::EndGameIncome]
