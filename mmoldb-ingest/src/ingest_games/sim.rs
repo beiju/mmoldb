@@ -5139,13 +5139,13 @@ impl<'g> Game<'g> {
                             batting: PerTeamConsumptionContestForDb {
                                 player_name: contest_batting_team_player.name,
                                 total_consumed: batting_team_consumed,
-                                tokens: *batting_tokens,
+                                tokens: Some(*batting_tokens),
                                 prize: batting_prize.cloned(),
                             },
                             defending: PerTeamConsumptionContestForDb {
                                 player_name: contest_pitching_team_player.name,
                                 total_consumed: defending_team_consumed,
-                                tokens: *defending_tokens,
+                                tokens: Some(*defending_tokens),
                                 prize: defending_prize.cloned(),
                             },
                             events: updates,
@@ -5269,18 +5269,124 @@ impl<'g> Game<'g> {
                         batting: PerTeamConsumptionContestForDb {
                             player_name: contest_batting_team_player.name,
                             total_consumed: *final_score,
-                            tokens: *batting_team_tokens,
+                            tokens: Some(*batting_team_tokens),
                             prize: Some(batting_team_prize.clone()),
                         },
                         defending: PerTeamConsumptionContestForDb {
                             player_name: contest_pitching_team_player.name,
                             total_consumed: *final_score,
-                            tokens: *pitching_team_tokens,
+                            tokens: Some(*pitching_team_tokens),
                             prize: Some(pitching_team_prize.clone()),
                         },
                         events: updates,
                     }))
-                }
+                },
+                [ParsedEventMessageDiscriminants::WeatherConsumption]
+                ParsedEventMessage::WeatherConsumption(WeatherConsumptionEvents::EndContestSimple {
+                    winning_score,
+                    food_emoji,
+                    food,
+                    winning_player,
+                }) => {
+                    if let Some(food_emoji) = food_emoji {
+                        if contest_emoji_food.food_emoji != *food_emoji {
+                            ingest_logs.warn(format!(
+                                "Mismatch in food emoji: Contest had {}, event had {}",
+                                contest_emoji_food.food_emoji,
+                                food_emoji,
+                            ))
+                        }
+                    }
+                    if contest_emoji_food.food != *food {
+                        ingest_logs.warn(format!(
+                            "Mismatch in food: Contest had {}, event had {}",
+                            contest_emoji_food.food,
+                            food,
+                        ))
+                    }
+
+                    let batting_team_score: u32 = updates.iter()
+                        .map(|updates| updates.batting_consumed)
+                        .sum();
+                    let pitching_team_score: u32 = updates.iter()
+                        .map(|updates| updates.defending_consumed)
+                        .sum();
+
+                    let batting_team_matches_winner = *winning_score == batting_team_score &&
+                        winning_player.emoji == contest_batting_team_player.emoji &&
+                        winning_player.name == contest_batting_team_player.name;
+
+                    let pitching_team_matches_winner = *winning_score == pitching_team_score &&
+                        winning_player.emoji == contest_pitching_team_player.emoji &&
+                        winning_player.name == contest_pitching_team_player.name;
+
+                    if batting_team_matches_winner && pitching_team_matches_winner {
+                        ingest_logs.warn(format!(
+                            "Can't tell which team won the contest. Both the batting team \
+                            ({contest_batting_team_player} with {batting_team_score}) and the \
+                            pitching team ({contest_pitching_team_player} with \
+                            {pitching_team_score}) match the winning player ({winning_player} with \
+                            {winning_score})",
+                        ));
+                    } else if batting_team_matches_winner {
+                        ingest_logs.info("Batting team won the contest");
+                    } else if pitching_team_matches_winner {
+                        ingest_logs.info("Pitching team won the contest");
+                    } else {
+                        ingest_logs.warn(format!(
+                            "Can't tell which team won the contest. Neither the batting team \
+                            ({contest_batting_team_player} with {batting_team_score}) nor the \
+                            pitching team ({contest_pitching_team_player} with \
+                            {pitching_team_score}) match the winning player ({winning_player} with \
+                            {winning_score})",
+                        ));
+                    };
+
+                    if self.batting_team().team_emoji != contest_batting_team_player.emoji {
+                        ingest_logs.error(format!(
+                            "Batting team player's emoji ({}) did not match expected batting team \
+                            emoji ({})",
+                            contest_batting_team_player.emoji,
+                            self.batting_team().team_emoji,
+                        ));
+                    }
+
+                    if self.defending_team().team_emoji != contest_pitching_team_player.emoji {
+                        ingest_logs.error(format!(
+                            "Defending team player's emoji ({}) did not match expected defending \
+                            team emoji ({})",
+                            contest_pitching_team_player.emoji,
+                            self.defending_team().team_emoji,
+                        ));
+                    }
+
+                    self.state.context = context_after.to_event_context();
+
+                    Some(EventForTable::ConsumptionContest(ConsumptionContestForDb {
+                        first_game_event_index,
+                        last_game_event_index: game_event_index,
+                        food: contest_emoji_food,
+                        batting: PerTeamConsumptionContestForDb {
+                            player_name: contest_batting_team_player.name,
+                            total_consumed: batting_team_score,
+                            // This subtype doesn't say how many tokens were won
+                            // (it will be described at the end of the game)
+                            tokens: None,
+                            // This subtype never yields a prize
+                            prize: None,
+                        },
+                        defending: PerTeamConsumptionContestForDb {
+                            player_name: contest_pitching_team_player.name,
+                            total_consumed: pitching_team_score,
+                            // This subtype doesn't say how many tokens were won
+                            // (it will be described at the end of the game)
+                            tokens: None,
+                            // This subtype never yields a prize
+                            prize: None,
+                        },
+                        events: updates,
+                    }))
+                },
             ),
         }?;
 

@@ -1108,7 +1108,7 @@ pub struct NewConsumptionContest<'a> {
 
     pub batting_team_player_name: &'a str,
     pub batting_team_total_consumed: i32,
-    pub batting_team_tokens: i32,
+    pub batting_team_tokens: Option<i32>,
     pub batting_team_prize_emoji: Option<&'a str>,
     pub batting_team_prize_name: Option<&'a str>,
     pub batting_team_prize_rare_name: Option<&'a str>,
@@ -1117,7 +1117,7 @@ pub struct NewConsumptionContest<'a> {
 
     pub defending_team_player_name: &'a str,
     pub defending_team_total_consumed: i32,
-    pub defending_team_tokens: i32,
+    pub defending_team_tokens: Option<i32>,
     pub defending_team_prize_emoji: Option<&'a str>,
     pub defending_team_prize_name: Option<&'a str>,
     pub defending_team_prize_rare_name: Option<&'a str>,
@@ -1138,7 +1138,7 @@ pub struct DbConsumptionContest {
 
     pub batting_team_player_name: String,
     pub batting_team_total_consumed: i32,
-    pub batting_team_tokens: i32,
+    pub batting_team_tokens: Option<i32>,
     pub batting_team_prize_emoji: Option<String>,
     pub batting_team_prize_name: Option<String>,
     pub batting_team_prize_rare_name: Option<String>,
@@ -1147,7 +1147,7 @@ pub struct DbConsumptionContest {
 
     pub defending_team_player_name: String,
     pub defending_team_total_consumed: i32,
-    pub defending_team_tokens: i32,
+    pub defending_team_tokens: Option<i32>,
     pub defending_team_prize_emoji: Option<String>,
     pub defending_team_prize_name: Option<String>,
     pub defending_team_prize_rare_name: Option<String>,

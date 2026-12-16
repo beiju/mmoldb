@@ -453,13 +453,13 @@ pub fn consumption_contest_to_rows<'e>(
 ) -> NewConsumptionContest<'e> {
     NewConsumptionContest {
         game_id,
-        first_game_event_index: contest.first_game_event_index as i32,
-        last_game_event_index: contest.last_game_event_index as i32,
+        first_game_event_index: contest.first_game_event_index as _,
+        last_game_event_index: contest.last_game_event_index as _,
         food_emoji: contest.food.food_emoji,
         food: contest.food.food.into(),
         batting_team_player_name: contest.batting.player_name,
-        batting_team_total_consumed: contest.batting.total_consumed as i32,
-        batting_team_tokens: contest.batting.tokens as i32,
+        batting_team_total_consumed: contest.batting.total_consumed as _,
+        batting_team_tokens: contest.batting.tokens.map(|c| c as _),
         batting_team_prize_emoji: contest.batting.prize.as_ref().map(|p| p.item_emoji),
         batting_team_prize_name: contest.batting.prize.as_ref().map(|p| p.item.into()),
         batting_team_prize_rare_name: contest.batting.prize.as_ref().and_then(|p| {
@@ -472,8 +472,8 @@ pub fn consumption_contest_to_rows<'e>(
         batting_team_prize_prefixes: item_prefixes(contest.batting.prize.as_ref()),
         batting_team_prize_suffixes: item_suffixes(contest.batting.prize.as_ref()),
         defending_team_player_name: contest.defending.player_name,
-        defending_team_total_consumed: contest.defending.total_consumed as i32,
-        defending_team_tokens: contest.defending.tokens as i32,
+        defending_team_total_consumed: contest.defending.total_consumed as _,
+        defending_team_tokens: contest.defending.tokens.map(|c| c as _),
         defending_team_prize_emoji: contest.defending.prize.as_ref().map(|p| p.item_emoji),
         defending_team_prize_name: contest.defending.prize.as_ref().map(|p| p.item.into()),
         defending_team_prize_rare_name: contest.defending.prize.as_ref().and_then(|p| {

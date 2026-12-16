@@ -947,7 +947,8 @@ pub struct EfflorescenceForDb<StrT: Clone> {
 pub struct PerTeamConsumptionContestForDb<StrT: Clone> {
     pub player_name: StrT,
     pub total_consumed: u32,
-    pub tokens: u32,
+    // null tokens indicates s18 consumption
+    pub tokens: Option<u32>,
     pub prize: Option<Item<StrT>>,
 }
 
