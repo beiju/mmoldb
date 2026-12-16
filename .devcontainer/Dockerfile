@@ -6,8 +6,9 @@ RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
    && apt-get -y install clang lld \
    && apt-get autoremove -y && apt-get clean -y
 
-# Install diesel CLI for development
-RUN cargo install cargo-binstall && cargo binstall diesel_cli
+# Install rust packages used for development
+RUN cargo install cargo-binstall
+RUN cargo binstall diesel_cli cargo-edit
 
 # I think this is because of running as root
 RUN git config --global --add safe.directory /workspaces/mmoldb
