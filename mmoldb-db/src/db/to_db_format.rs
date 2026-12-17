@@ -551,6 +551,8 @@ pub fn judgment_law_to_rows(
         banned_fair_ball_type: law.banned_fair_ball_type.map(|ty| taxa.fair_ball_type_id(ty)),
         banned_event_type: law.banned_event_type.map(|ty| taxa.event_type_id(ty)),
         banned_hit_base: law.banned_hit_base,
+        banned_sacrifice_flies: law.banned_sacrifice_flies,
+        banned_balls_in_play: law.banned_balls_in_play,
     }
 }
 

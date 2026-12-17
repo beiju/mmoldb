@@ -3820,30 +3820,33 @@ impl<'g> Game<'g> {
                 },
                 [ParsedEventMessageDiscriminants::JudgmentLaw]
                 ParsedEventMessage::JudgmentLaw { law } => {
-                    let (banned_fair_ball_type, banned_event_type, banned_hit_base) = match *law {
-                        "FLY BALLS ARE BANNED" => (Some(TaxaFairBallType::FlyBall), None, None),
-                        "LINE DRIVES ARE BANNED" => (Some(TaxaFairBallType::LineDrive), None, None),
-                        "GROUND BALLS ARE BANNED" => (Some(TaxaFairBallType::GroundBall), None, None),
+                    let (banned_fair_ball_type, banned_event_type, banned_hit_base, banned_sacrifice_flies, banned_balls_in_play) = match *law {
+                        "FLY BALLS ARE BANNED" => (Some(TaxaFairBallType::FlyBall), None, None, false, false),
+                        "LINE DRIVES ARE BANNED" => (Some(TaxaFairBallType::LineDrive), None, None, false, false),
+                        "GROUND BALLS ARE BANNED" => (Some(TaxaFairBallType::GroundBall), None, None, false, false),
+                        "POPUPS ARE BANNED" => (Some(TaxaFairBallType::Popup), None, None, false, false),
                         // Note: I presume this also bans errors on fielders choice
-                        "FIELDER'S CHOICE IS BANNED" => (None, Some(TaxaEventType::FieldersChoice), None),
-                        "BALLS ARE BANNED" => (None, Some(TaxaEventType::Ball), None),
-                        "HIT BY PITCHES ARE BANNED" => (None, Some(TaxaEventType::HitByPitch), None),
-                        "FOULS ARE BANNED" => (None, Some(TaxaEventType::FoulBall), None),
-                        "FOUL TIPS ARE BANNED" => (None, Some(TaxaEventType::FoulTip), None),
-                        "FIELD ERRORS ARE BANNED" => (None, Some(TaxaEventType::FieldingError), None),
-                        "FORCE OUTS ARE BANNED" => (None, Some(TaxaEventType::ForceOut), None),
-                        "HOME RUNS ARE BANNED" => (None, Some(TaxaEventType::HomeRun), None),
-                        "FIELD OUTS ARE BANNED" => (None, Some(TaxaEventType::CaughtOut), None), // TODO I don't know if this is right
+                        "FIELDER'S CHOICE IS BANNED" => (None, Some(TaxaEventType::FieldersChoice), None, false, false),
+                        "BALLS ARE BANNED" => (None, Some(TaxaEventType::Ball), None, false, false),
+                        "HIT BY PITCHES ARE BANNED" => (None, Some(TaxaEventType::HitByPitch), None, false, false),
+                        "FOULS ARE BANNED" => (None, Some(TaxaEventType::FoulBall), None, false, false),
+                        "FOUL TIPS ARE BANNED" => (None, Some(TaxaEventType::FoulTip), None, false, false),
+                        "FIELD ERRORS ARE BANNED" => (None, Some(TaxaEventType::FieldingError), None, false, false),
+                        "FORCE OUTS ARE BANNED" => (None, Some(TaxaEventType::ForceOut), None, false, false),
+                        "HOME RUNS ARE BANNED" => (None, Some(TaxaEventType::HomeRun), None, false, false),
+                        "FIELD OUTS ARE BANNED" => (None, Some(TaxaEventType::CaughtOut), None, false, false), // TODO I don't know if this is right
                         // Note: I presume this also bans swinging strikeouts
-                        "SWINGING STRIKES ARE BANNED" => (None, Some(TaxaEventType::SwingingStrike), None),
+                        "SWINGING STRIKES ARE BANNED" => (None, Some(TaxaEventType::SwingingStrike), None, false, false),
                         // Note: I presume this also bans called strikeouts
-                        "STRIKES LOOKING ARE BANNED" => (None, Some(TaxaEventType::CalledStrike), None),
-                        "DOUBLE PLAYS ARE BANNED" => (None, Some(TaxaEventType::DoublePlay), None),
-                        "SINGLES ARE BANNED" => (None, None, Some(1)),
-                        "DOUBLES ARE BANNED" => (None, None, Some(2)),
+                        "STRIKES LOOKING ARE BANNED" => (None, Some(TaxaEventType::CalledStrike), None, false, false),
+                        "DOUBLE PLAYS ARE BANNED" => (None, Some(TaxaEventType::DoublePlay), None, false, false),
+                        "SINGLES ARE BANNED" => (None, None, Some(1), false, false),
+                        "DOUBLES ARE BANNED" => (None, None, Some(2), false, false),
+                        "SACRIFICE FLIES ARE BANNED" => (None, None, Some(2), true, false),
+                        "BALLS IN PLAY ARE BANNED" => (None, None, Some(2), false, true),
                         other => {
                             ingest_logs.error(format!("Unrecognized judgment law \"{other}\""));
-                            (None, None, None)
+                            (None, None, None, false, false)
                         }
                     };
                     Some(EventForTable::JudgmentLaw(JudgmentLawForDb {
@@ -3853,6 +3856,8 @@ impl<'g> Game<'g> {
                         banned_fair_ball_type,
                         banned_event_type,
                         banned_hit_base,
+                        banned_sacrifice_flies,
+                        banned_balls_in_play,
                     }))
                 },
             ),

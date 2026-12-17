@@ -389,6 +389,8 @@ pub mod data {
             banned_fair_ball_type -> Nullable<Int8>,
             banned_event_type -> Nullable<Int8>,
             banned_hit_base -> Nullable<Int4>,
+            banned_sacrifice_flies -> Bool,
+            banned_balls_in_play -> Bool,
         }
     }
 

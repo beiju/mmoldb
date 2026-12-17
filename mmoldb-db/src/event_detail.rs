@@ -984,4 +984,6 @@ pub struct JudgmentLawForDb {
     pub banned_fair_ball_type: Option<TaxaFairBallType>,
     pub banned_event_type: Option<TaxaEventType>,
     pub banned_hit_base: Option<i32>,
+    pub banned_sacrifice_flies: bool,
+    pub banned_balls_in_play: bool,
 }
