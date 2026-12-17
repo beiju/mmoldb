@@ -1498,3 +1498,37 @@ pub struct DbBallparkConfigVersion {
     pub right_field_depth: i32,
     pub wall_height: i32,
 }
+
+#[derive(Clone, Debug, Insertable, PartialEq, Default, OneAu)]
+#[diesel(table_name = crate::data_schema::data::temporary_corruptions)]
+#[diesel(treat_none_as_default_value = false)]
+pub struct NewTemporaryCorruption<'a> {
+    pub event_id: i64,
+    pub player_name: &'a str,
+}
+
+#[derive(Debug, Clone, Identifiable, Queryable, Selectable, QueryableByName, Serialize)]
+#[diesel(table_name = crate::data_schema::data::temporary_corruptions)]
+#[diesel(check_for_backend(diesel::pg::Pg))]
+pub struct DbTemporaryCorruption {
+    pub id: i64,
+    pub event_id: i64,
+    pub player_name: String,
+}
+
+#[derive(Clone, Debug, Insertable, PartialEq, Default, OneAu)]
+#[diesel(table_name = crate::data_schema::data::wither_eruptions)]
+#[diesel(treat_none_as_default_value = false)]
+pub struct NewWitherEruption<'a> {
+    pub event_id: i64,
+    pub player_name: &'a str,
+}
+
+#[derive(Debug, Clone, Identifiable, Queryable, Selectable, QueryableByName, Serialize)]
+#[diesel(table_name = crate::data_schema::data::wither_eruptions)]
+#[diesel(check_for_backend(diesel::pg::Pg))]
+pub struct DbWitherEruption {
+    pub id: i64,
+    pub event_id: i64,
+    pub player_name: String,
+}

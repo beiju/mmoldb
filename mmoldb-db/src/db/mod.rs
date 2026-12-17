@@ -28,21 +28,7 @@ use thiserror::Error;
 use tracing::{debug, error, info, trace, warn};
 // First-party imports
 use crate::event_detail::{EventDetail, IngestLog};
-use crate::models::{
-    DbAuroraPhoto, DbBalkReason, DbCheer, DbDoorPrize, DbDoorPrizeItem, DbEfflorescence,
-    DbEfflorescenceGrowth, DbEjection, DbEvent, DbEventIngestLog, DbFailedEjection, DbFielder,
-    DbGame, DbModification, DbPlayerAttributeAugment, DbPlayerEquipmentEffectVersion,
-    DbPlayerEquipmentVersion, DbPlayerModificationVersion, DbPlayerRecomposition,
-    DbPlayerReportAttributeVersion, DbPlayerReportVersion, DbPlayerVersion, DbRunner, DbWeather,
-    DbWither, NewBallparkConfigVersion, NewEventIngestLog, NewFeedEventProcessed, NewGame,
-    NewModification, NewModificationEffects, NewPlayerAttributeAugment,
-    NewPlayerEquipmentEffectVersion, NewPlayerEquipmentVersion, NewPlayerModificationVersion,
-    NewPlayerParadigmShift, NewPlayerPitchCategoryBonusVersion, NewPlayerPitchTypeBonusVersion,
-    NewPlayerPitchTypeVersion, NewPlayerRecomposition, NewPlayerReportAttributeVersion,
-    NewPlayerReportVersion, NewPlayerVersion, NewTeamGamePlayed, NewTeamPlayerVersion,
-    NewTeamVersion, NewTimeVersion, NewVersionIngestLog, NewVersionProcessed, RawDbColumn,
-    RawDbTable,
-};
+use crate::models::{DbAuroraPhoto, DbBalkReason, DbCheer, DbDoorPrize, DbDoorPrizeItem, DbEfflorescence, DbEfflorescenceGrowth, DbEjection, DbEvent, DbEventIngestLog, DbFailedEjection, DbFielder, DbGame, DbModification, DbPlayerAttributeAugment, DbPlayerEquipmentEffectVersion, DbPlayerEquipmentVersion, DbPlayerModificationVersion, DbPlayerRecomposition, DbPlayerReportAttributeVersion, DbPlayerReportVersion, DbPlayerVersion, DbRunner, DbTemporaryCorruption, DbWeather, DbWither, DbWitherEruption, NewBallparkConfigVersion, NewEventIngestLog, NewFeedEventProcessed, NewGame, NewModification, NewModificationEffects, NewPlayerAttributeAugment, NewPlayerEquipmentEffectVersion, NewPlayerEquipmentVersion, NewPlayerModificationVersion, NewPlayerParadigmShift, NewPlayerPitchCategoryBonusVersion, NewPlayerPitchTypeBonusVersion, NewPlayerPitchTypeVersion, NewPlayerRecomposition, NewPlayerReportAttributeVersion, NewPlayerReportVersion, NewPlayerVersion, NewTeamGamePlayed, NewTeamPlayerVersion, NewTeamVersion, NewTimeVersion, NewVersionIngestLog, NewVersionProcessed, RawDbColumn, RawDbTable};
 use crate::taxa::{Taxa, TaxaPollenCount};
 use crate::{ConsumptionContestForDb, PartyEvent, PitcherChange, QueryError, WitherOutcome};
 
@@ -510,6 +496,8 @@ pub fn events_for_games(
     use crate::data_schema::data::failed_ejections::dsl as failed_ejection_dsl;
     use crate::data_schema::data::games::dsl as games_dsl;
     use crate::data_schema::data::wither::dsl as wither_dsl;
+    use crate::data_schema::data::temporary_corruptions::dsl as temporary_corruption_dsl;
+    use crate::data_schema::data::wither_eruptions::dsl as wither_eruption_dsl;
 
     let get_game_ids_start = Utc::now();
     let game_ids = games_dsl::games
@@ -723,6 +711,32 @@ pub fn events_for_games(
     let db_balk_reason = group_balk_reason_table_results(&db_games_events, db_balk_reason);
     let _group_balk_reason_duration = (Utc::now() - group_balk_reason_start).as_seconds_f64();
 
+    let get_temporary_corruption_start = Utc::now();
+    let db_temporary_corruptions = temporary_corruption_dsl::temporary_corruptions
+        .filter(temporary_corruption_dsl::event_id.eq_any(&all_event_ids))
+        .order_by(temporary_corruption_dsl::event_id)
+        .select(DbTemporaryCorruption::as_select())
+        .load(conn)?;
+    let _get_temporary_corruption_duration = (Utc::now() - get_temporary_corruption_start).as_seconds_f64();
+
+    let group_temporary_corruption_start = Utc::now();
+    let db_temporary_corruptions =
+        group_child_table_results(&db_games_events, db_temporary_corruptions, |c| c.event_id);
+    let _group_temporary_corruption_duration = (Utc::now() - group_temporary_corruption_start).as_seconds_f64();
+
+    let get_wither_eruption_start = Utc::now();
+    let db_wither_eruptions = wither_eruption_dsl::wither_eruptions
+        .filter(wither_eruption_dsl::event_id.eq_any(&all_event_ids))
+        .order_by(wither_eruption_dsl::event_id)
+        .select(DbWitherEruption::as_select())
+        .load(conn)?;
+    let _get_wither_eruption_duration = (Utc::now() - get_wither_eruption_start).as_seconds_f64();
+
+    let group_wither_eruption_start = Utc::now();
+    let db_wither_eruptions =
+        group_child_table_results(&db_games_events, db_wither_eruptions, |c| c.event_id);
+    let _group_wither_eruption_duration = (Utc::now() - group_wither_eruption_start).as_seconds_f64();
+
     let post_process_start = Utc::now();
     let result = itertools::izip!(
         game_ids,
@@ -739,6 +753,8 @@ pub fn events_for_games(
         db_wither,
         db_cheer,
         db_balk_reason,
+        db_temporary_corruptions,
+        db_wither_eruptions,
     )
     .map(
         |(
@@ -756,6 +772,8 @@ pub fn events_for_games(
             wither,
             cheer,
             balk_reason,
+            temporary_corruption,
+            wither_eruption,
         )| {
             // Note: This should stay a vec of results. The individual results for each
             // entry are semantically meaningful.
@@ -773,6 +791,8 @@ pub fn events_for_games(
                 wither,
                 cheer,
                 balk_reason,
+                temporary_corruption,
+                wither_eruption,
             )
             .map(
                 |(
@@ -789,6 +809,8 @@ pub fn events_for_games(
                     wither,
                     cheer,
                     balk_reason,
+                    temporary_corruption,
+                    wither_eruption,
                 )| {
                     to_db_format::row_to_event(
                         taxa,
@@ -805,6 +827,8 @@ pub fn events_for_games(
                         wither,
                         cheer,
                         balk_reason,
+                        temporary_corruption,
+                        wither_eruption,
                     )
                 },
             )
@@ -1429,9 +1453,85 @@ fn insert_balk_reasons<'e>(
 
     log_only_assert!(
         n_balk_reasons_to_insert == n_balk_reasons_inserted,
-        "balk_reasons insert should have inserted {} rows, but it inserted {}",
+        "balk reasons insert should have inserted {} rows, but it inserted {}",
         n_balk_reasons_to_insert,
         n_balk_reasons_inserted,
+    );
+
+    Ok(())
+}
+
+fn insert_temporary_corruption<'e>(
+    conn: &mut PgConnection,
+    event_ids_by_game: &Vec<(i64, Vec<i64>)>,
+    completed_games: &[(i64, &CompletedGameForDb)],
+) -> QueryResult<()> {
+    let new_temporary_corruptions: Vec<_> = iter::zip(event_ids_by_game, completed_games)
+        .flat_map(
+            |((game_id_from_event_ids, event_ids), (game_id_from_games, game))| {
+                assert_eq!(game_id_from_event_ids, game_id_from_games);
+                iter::zip(event_ids, &game.events).flat_map(|(event_id, event)| {
+                    event.temporary_corruption.as_ref().map(|player_name| {
+                        to_db_format::temporary_corruption_to_rows(
+                            *event_id,
+                            player_name,
+                        )
+                    })
+                })
+            },
+        )
+        .collect();
+
+    let n_temporary_corruptions_to_insert = new_temporary_corruptions.len();
+    let n_temporary_corruptions_inserted = diesel::copy_from(
+        crate::schema::data_schema::data::temporary_corruptions::dsl::temporary_corruptions,
+    )
+        .from_insertable(&new_temporary_corruptions)
+        .execute(conn)?;
+
+    log_only_assert!(
+        n_temporary_corruptions_to_insert == n_temporary_corruptions_inserted,
+        "temporary corruptions insert should have inserted {} rows, but it inserted {}",
+        n_temporary_corruptions_to_insert,
+        n_temporary_corruptions_inserted,
+    );
+
+    Ok(())
+}
+
+fn insert_wither_eruption<'e>(
+    conn: &mut PgConnection,
+    event_ids_by_game: &Vec<(i64, Vec<i64>)>,
+    completed_games: &[(i64, &CompletedGameForDb)],
+) -> QueryResult<()> {
+    let new_wither_eruptions: Vec<_> = iter::zip(event_ids_by_game, completed_games)
+        .flat_map(
+            |((game_id_from_event_ids, event_ids), (game_id_from_games, game))| {
+                assert_eq!(game_id_from_event_ids, game_id_from_games);
+                iter::zip(event_ids, &game.events).flat_map(|(event_id, event)| {
+                    event.wither_eruption.as_ref().map(|player_name| {
+                        to_db_format::wither_eruption_to_rows(
+                            *event_id,
+                            player_name,
+                        )
+                    })
+                })
+            },
+        )
+        .collect();
+
+    let n_wither_eruptions_to_insert = new_wither_eruptions.len();
+    let n_wither_eruptions_inserted = diesel::copy_from(
+        crate::schema::data_schema::data::wither_eruptions::dsl::wither_eruptions,
+    )
+        .from_insertable(&new_wither_eruptions)
+        .execute(conn)?;
+
+    log_only_assert!(
+        n_wither_eruptions_to_insert == n_wither_eruptions_inserted,
+        "wither eruptions insert should have inserted {} rows, but it inserted {}",
+        n_wither_eruptions_to_insert,
+        n_wither_eruptions_inserted,
     );
 
     Ok(())
@@ -1839,6 +1939,9 @@ fn insert_games_internal<'e>(
         &balk_reason_table,
     )?;
     let _insert_balk_reasons_duration = (Utc::now() - insert_balk_reasons_start).as_seconds_f64();
+
+    insert_temporary_corruption(conn, &event_ids_by_game, &completed_games)?;
+    insert_wither_eruption(conn, &event_ids_by_game, &completed_games)?;
 
     Ok(InsertGamesTimings {
         delete_old_games_duration,

@@ -209,6 +209,8 @@ struct FairBall<'g> {
     door_prizes: Vec<DoorPrize<&'g str>>,
     efflorescences: Vec<Efflorescence<&'g str>>,
     fair_ball_assassinations: Vec<EventDetailRunner<&'g str>>,
+    temporary_corruption: Option<&'g str>,
+    wither_eruption: Option<&'g str>,
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -648,6 +650,8 @@ struct EventDetailBuilder<'g> {
     door_prizes: Vec<DoorPrize<&'g str>>,
     wither: Option<WitherStruggle<&'g str>>,
     efflorescence: Vec<Efflorescence<&'g str>>,
+    temporary_corruption: Option<&'g str>,
+    wither_eruption: Option<&'g str>,
     is_surprise_strike: Option<bool>,
     fair_ball_assassinations: Vec<EventDetailRunner<&'g str>>,
     assassinations: Vec<Assassination<&'g str>>,
@@ -679,6 +683,10 @@ impl<'g> EventDetailBuilder<'g> {
         self = self.door_prizes(fair_ball.door_prizes);
         self = self.efflorescence(fair_ball.efflorescences);
         self.fair_ball_assassinations = fair_ball.fair_ball_assassinations;
+        // assuming that if there's temporary corruption or wither eruption on an event type that
+        // has fair balls, it's always attached to the fair ball event
+        self.temporary_corruption = fair_ball.temporary_corruption;
+        self.wither_eruption = fair_ball.wither_eruption;
 
         self
     }
@@ -950,6 +958,16 @@ impl<'g> EventDetailBuilder<'g> {
 
     fn assassinations(mut self, assassinations: Vec<Assassination<&'g str>>) -> Self {
         self.assassinations = assassinations;
+        self
+    }
+
+    fn temporary_corruption(mut self, temporary_corruption: Option<&'g str>) -> Self {
+        self.temporary_corruption = temporary_corruption;
+        self
+    }
+
+    fn wither_eruption(mut self, wither_eruption: Option<&'g str>) -> Self {
+        self.wither_eruption = wither_eruption;
         self
     }
 
@@ -1300,6 +1318,8 @@ impl<'g> EventDetailBuilder<'g> {
             door_prizes: self.door_prizes,
             wither: self.wither,
             efflorescences: self.efflorescence,
+            temporary_corruption: self.temporary_corruption,
+            wither_eruption: self.wither_eruption,
             is_surprise_strike: self.is_surprise_strike,
         }
     }
@@ -2032,6 +2052,8 @@ impl<'g> Game<'g> {
             door_prizes: Vec::new(),
             wither: None,
             efflorescence: Vec::new(),
+            temporary_corruption: None,
+            wither_eruption: None,
             is_surprise_strike: None,
             fair_ball_assassinations: Vec::new(),
             assassinations: Vec::new(),
@@ -3363,10 +3385,12 @@ impl<'g> Game<'g> {
                             .wither(wither.clone())
                             .efflorescence(efflorescence.clone())
                             .assassinations(assassinations.clone())
+                            .temporary_corruption(temporary_corruption.clone())
+                            .wither_eruption(wither_eruption.clone())
                             .build_some(self, batter_name, ingest_logs, TaxaEventType::Ball)
                     },
                     [ParsedEventMessageDiscriminants::Strike]
-                    ParsedEventMessage::Strike { strike, count, steals, cheer, aurora_photos, ejection, door_prizes, wither, efflorescence, surprise_strike, assassinations, temporary_corruption } => {
+                    ParsedEventMessage::Strike { strike, count, steals, cheer, aurora_photos, ejection, door_prizes, wither, efflorescence, surprise_strike, assassinations, temporary_corruption, wither_eruption } => {
                         let assassinations = self.handle_assassinations(game_event_index, assassinations, ingest_logs); // assassinations happen first
 
                         self.state.count_strikes += 1;
@@ -3395,6 +3419,8 @@ impl<'g> Game<'g> {
                             .efflorescence(efflorescence.clone())
                             .surprise_strike(*surprise_strike)
                             .assassinations(assassinations.clone())
+                            .temporary_corruption(temporary_corruption.clone())
+                            .wither_eruption(wither_eruption.clone())
                             .build_some(self, batter_name, ingest_logs, match strike {
                                 StrikeType::Looking => { TaxaEventType::CalledStrike }
                                 StrikeType::Swinging => { TaxaEventType::SwingingStrike }
@@ -3451,10 +3477,12 @@ impl<'g> Game<'g> {
                             .steals(steals.clone())
                             .wither(wither.clone())
                             .assassinations(assassinations.clone())
+                            .temporary_corruption(temporary_corruption.clone())
+                            .wither_eruption(wither_eruption.clone())
                             .build_some(self, batter, ingest_logs, event_type)
                     },
                     [ParsedEventMessageDiscriminants::Foul]
-                    ParsedEventMessage::Foul { foul, steals, count, cheer, aurora_photos, door_prizes, wither, efflorescence, assassinations, temporary_corruption } => {
+                    ParsedEventMessage::Foul { foul, steals, count, cheer, aurora_photos, door_prizes, wither, efflorescence, assassinations, temporary_corruption, wither_eruption } => {
                         let assassinations = self.handle_assassinations(game_event_index, assassinations, ingest_logs);
 
                         // Falsehoods...
@@ -3482,13 +3510,15 @@ impl<'g> Game<'g> {
                             .wither(wither.clone())
                             .efflorescence(efflorescence.clone())
                             .assassinations(assassinations.clone())
+                            .temporary_corruption(temporary_corruption.clone())
+                            .wither_eruption(wither_eruption.clone())
                             .build_some(self, batter_name, ingest_logs, match foul {
                                 FoulType::Tip => TaxaEventType::FoulTip,
                                 FoulType::Ball => TaxaEventType::FoulBall,
                             })
                     },
                     [ParsedEventMessageDiscriminants::FairBall]
-                    ParsedEventMessage::FairBall { batter, fair_ball_type, destination, cheer, aurora_photos, door_prizes, efflorescence, assassinations, wither_eruption, temporary_corruption } => {
+                    ParsedEventMessage::FairBall { batter, fair_ball_type, destination, cheer, aurora_photos, door_prizes, efflorescence, assassinations, temporary_corruption, wither_eruption } => {
                         let assassinations = self.handle_assassinations(game_event_index, assassinations, ingest_logs); // assassinations happen first
 
                         self.check_batter(batter_name, batter, ingest_logs);
@@ -3527,11 +3557,13 @@ impl<'g> Game<'g> {
                             door_prizes: door_prizes.clone(),
                             efflorescences: efflorescence.clone(),
                             fair_ball_assassinations,
+                            temporary_corruption: *temporary_corruption,
+                            wither_eruption: *wither_eruption,
                         });
                         None
                     },
                     [ParsedEventMessageDiscriminants::Walk]
-                    ParsedEventMessage::Walk { batter, advances, scores, cheer, aurora_photos, ejection, wither, assassinations, wither_eruption } => {
+                    ParsedEventMessage::Walk { batter, advances, scores, cheer, aurora_photos, ejection, wither, assassinations, temporary_corruption, wither_eruption } => {
                         let assassinations = self.handle_assassinations(game_event_index, assassinations, ingest_logs);
 
                         self.check_batter(batter_name, batter, ingest_logs);
@@ -3567,6 +3599,8 @@ impl<'g> Game<'g> {
                             .add_runner(batter, TaxaBase::First)
                             .wither(wither.clone())
                             .assassinations(assassinations.clone())
+                            .temporary_corruption(temporary_corruption.clone())
+                            .wither_eruption(wither_eruption.clone())
                             .build_some(self, batter, ingest_logs, TaxaEventType::Walk)
                     },
                     [ParsedEventMessageDiscriminants::HitByPitch]

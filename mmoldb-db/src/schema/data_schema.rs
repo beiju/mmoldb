@@ -699,6 +699,14 @@ pub mod data {
     }
 
     diesel::table! {
+        data.temporary_corruptions (id) {
+            id -> Int8,
+            event_id -> Int8,
+            player_name -> Text,
+        }
+    }
+
+    diesel::table! {
         data.time_versions (id) {
             id -> Int8,
             valid_from -> Timestamp,
@@ -755,6 +763,14 @@ pub mod data {
             source_player_name -> Nullable<Text>,
             contain_attempted -> Bool,
             contain_replacement_player_name -> Nullable<Text>,
+        }
+    }
+
+    diesel::table! {
+        data.wither_eruptions (id) {
+            id -> Int8,
+            event_id -> Int8,
+            player_name -> Text,
         }
     }
 
@@ -815,11 +831,13 @@ pub mod data {
     diesel::joinable!(player_versions -> crate::taxa_schema::taxa::day_type (birthday_type));
     diesel::joinable!(player_versions -> crate::taxa_schema::taxa::slot (slot));
     diesel::joinable!(team_player_versions -> crate::taxa_schema::taxa::slot (slot));
+    diesel::joinable!(temporary_corruptions -> events (event_id));
     diesel::joinable!(time_versions -> crate::taxa_schema::taxa::day_type (day_type));
     diesel::joinable!(time_versions -> crate::taxa_schema::taxa::pollen_count (pollen_count));
     diesel::joinable!(time_versions -> crate::taxa_schema::taxa::season_status (season_status));
     diesel::joinable!(wither -> games (game_id));
     diesel::joinable!(wither -> crate::taxa_schema::taxa::slot (player_slot));
+    diesel::joinable!(wither_eruptions -> events (event_id));
 
     diesel::allow_tables_to_appear_in_same_query!(
         aurora_photos,
@@ -864,10 +882,12 @@ pub mod data {
         team_games_played,
         team_player_versions,
         team_versions,
+        temporary_corruptions,
         time_versions,
         versions,
         versions_processed,
         weather,
         wither,
+        wither_eruptions,
     );
 }

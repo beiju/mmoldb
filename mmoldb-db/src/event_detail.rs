@@ -83,6 +83,8 @@ pub struct EventDetail<StrT: Clone> {
     pub door_prizes: Vec<DoorPrize<StrT>>,
     pub wither: Option<WitherStruggle<StrT>>,
     pub efflorescences: Vec<Efflorescence<StrT>>,
+    pub temporary_corruption: Option<StrT>,
+    pub wither_eruption: Option<StrT>,
 
     pub is_surprise_strike: Option<bool>,
 }
@@ -446,8 +448,8 @@ impl<StrT: AsRef<str> + Clone> EventDetail<StrT> {
                     .map(Efflorescence::to_ref)
                     .collect(),
                 assassinations: self.assassinations(),
-                temporary_corruption: None, // TODO
-                wither_eruption: None, // TODO
+                temporary_corruption: self.temporary_corruption.as_ref().map(|s| s.as_ref()),
+                wither_eruption: self.wither_eruption.as_ref().map(|s| s.as_ref()),
             },
             TaxaEventType::CalledStrike => ParsedEventMessage::Strike {
                 strike: StrikeType::Looking,
@@ -466,7 +468,8 @@ impl<StrT: AsRef<str> + Clone> EventDetail<StrT> {
                 // TODO one the database is rebuilt, a null surprise_strike for a CalledStrike event is an error
                 surprise_strike: self.is_surprise_strike.unwrap_or(false),
                 assassinations: self.assassinations(),
-                temporary_corruption: None, // TODO
+                temporary_corruption: self.temporary_corruption.as_ref().map(|s| s.as_ref()),
+                wither_eruption: self.wither_eruption.as_ref().map(|s| s.as_ref()),
             },
             TaxaEventType::CalledStrikeout => ParsedEventMessage::StrikeOut {
                 foul: None,
@@ -478,8 +481,8 @@ impl<StrT: AsRef<str> + Clone> EventDetail<StrT> {
                 ejection: self.ejection.as_ref().map(Ejection::as_ref),
                 wither: self.wither.as_ref().map(WitherStruggle::to_ref),
                 assassinations: self.assassinations(),
-                temporary_corruption: None, // TODO
-                wither_eruption: None, // TODO
+                temporary_corruption: self.temporary_corruption.as_ref().map(|s| s.as_ref()),
+                wither_eruption: self.wither_eruption.as_ref().map(|s| s.as_ref()),
             },
             TaxaEventType::SwingingStrike => ParsedEventMessage::Strike {
                 strike: StrikeType::Swinging,
@@ -498,7 +501,8 @@ impl<StrT: AsRef<str> + Clone> EventDetail<StrT> {
                 // TODO one the database is rebuilt, a null surprise_strike for a SwingingStrike event is an error
                 surprise_strike: self.is_surprise_strike.unwrap_or(false),
                 assassinations: self.assassinations(),
-                temporary_corruption: None, // TODO
+                temporary_corruption: self.temporary_corruption.as_ref().map(|s| s.as_ref()),
+                wither_eruption: self.wither_eruption.as_ref().map(|s| s.as_ref()),
             },
             TaxaEventType::SwingingStrikeout => ParsedEventMessage::StrikeOut {
                 foul: None,
@@ -510,8 +514,8 @@ impl<StrT: AsRef<str> + Clone> EventDetail<StrT> {
                 ejection: self.ejection.as_ref().map(Ejection::as_ref),
                 wither: self.wither.as_ref().map(WitherStruggle::to_ref),
                 assassinations: self.assassinations(),
-                temporary_corruption: None, // TODO
-                wither_eruption: None, // TODO
+                temporary_corruption: self.temporary_corruption.as_ref().map(|s| s.as_ref()),
+                wither_eruption: self.wither_eruption.as_ref().map(|s| s.as_ref()),
             },
             TaxaEventType::FoulTip => ParsedEventMessage::Foul {
                 foul: FoulType::Tip,
@@ -527,7 +531,8 @@ impl<StrT: AsRef<str> + Clone> EventDetail<StrT> {
                     .map(Efflorescence::to_ref)
                     .collect(),
                 assassinations: self.assassinations(),
-                temporary_corruption: None, // TODO
+                temporary_corruption: self.temporary_corruption.as_ref().map(|s| s.as_ref()),
+                wither_eruption: self.wither_eruption.as_ref().map(|s| s.as_ref()),
             },
             TaxaEventType::FoulTipStrikeout => ParsedEventMessage::StrikeOut {
                 foul: Some(FoulType::Tip),
@@ -539,8 +544,8 @@ impl<StrT: AsRef<str> + Clone> EventDetail<StrT> {
                 ejection: self.ejection.as_ref().map(Ejection::as_ref),
                 wither: self.wither.as_ref().map(WitherStruggle::to_ref),
                 assassinations: self.assassinations(),
-                temporary_corruption: None, // TODO
-                wither_eruption: None, // TODO
+                temporary_corruption: self.temporary_corruption.as_ref().map(|s| s.as_ref()),
+                wither_eruption: self.wither_eruption.as_ref().map(|s| s.as_ref()),
             },
             TaxaEventType::FoulBall => ParsedEventMessage::Foul {
                 foul: FoulType::Ball,
@@ -556,7 +561,8 @@ impl<StrT: AsRef<str> + Clone> EventDetail<StrT> {
                     .map(Efflorescence::to_ref)
                     .collect(),
                 assassinations: self.assassinations(),
-                temporary_corruption: None, // TODO
+                temporary_corruption: self.temporary_corruption.as_ref().map(|s| s.as_ref()),
+                wither_eruption: self.wither_eruption.as_ref().map(|s| s.as_ref()),
             },
             TaxaEventType::Hit => ParsedEventMessage::BatterToBase {
                 batter: self.batter_name.as_ref(),
@@ -670,7 +676,8 @@ impl<StrT: AsRef<str> + Clone> EventDetail<StrT> {
                 ejection: self.ejection.as_ref().map(Ejection::as_ref),
                 wither: self.wither.as_ref().map(WitherStruggle::to_ref),
                 assassinations: self.assassinations(),
-                wither_eruption: None, // TODO
+                temporary_corruption: self.temporary_corruption.as_ref().map(|s| s.as_ref()),
+                wither_eruption: self.wither_eruption.as_ref().map(|s| s.as_ref()),
             },
             TaxaEventType::HomeRun => {
                 let mut scores = self.scores();
@@ -887,8 +894,8 @@ impl<StrT: AsRef<str> + Clone> EventDetail<StrT> {
                 .map(Efflorescence::to_ref)
                 .collect(),
             assassinations: self.assassinations_on(true),
-            temporary_corruption: None, // TODO
-            wither_eruption: None, // TODO
+            temporary_corruption: self.temporary_corruption.as_ref().map(|s| s.as_ref()),
+            wither_eruption: self.wither_eruption.as_ref().map(|s| s.as_ref()),
         })
     }
 }

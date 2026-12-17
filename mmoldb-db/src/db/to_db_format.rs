@@ -1,12 +1,5 @@
 use crate::event_detail::{EventDetail, EventDetailFielder, EventDetailRunner};
-use crate::models::{
-    DbAuroraPhoto, DbDoorPrize, DbDoorPrizeItem, DbEfflorescence, DbEfflorescenceGrowth,
-    DbEjection, DbEvent, DbFailedEjection, DbFielder, DbRunner, DbWither, NewAuroraPhoto,
-    NewBaserunner, NewConsumptionContest, NewConsumptionContestEvent, NewDoorPrize,
-    NewDoorPrizeItem, NewEfflorescence, NewEfflorescenceGrowth, NewEjection, NewEvent,
-    NewEventBalkReason, NewEventCheer, NewFailedEjection, NewFielder, NewParty, NewPitcherChange,
-    NewWither,
-};
+use crate::models::{DbAuroraPhoto, DbDoorPrize, DbDoorPrizeItem, DbEfflorescence, DbEfflorescenceGrowth, DbEjection, DbEvent, DbFailedEjection, DbFielder, DbRunner, DbTemporaryCorruption, DbWither, DbWitherEruption, NewAuroraPhoto, NewBaserunner, NewConsumptionContest, NewConsumptionContestEvent, NewDoorPrize, NewDoorPrizeItem, NewEfflorescence, NewEfflorescenceGrowth, NewEjection, NewEvent, NewEventBalkReason, NewEventCheer, NewFailedEjection, NewFielder, NewParty, NewPitcherChange, NewTemporaryCorruption, NewWither, NewWitherEruption};
 use crate::taxa::Taxa;
 use crate::{
     ConsumptionContestEventForDb, ConsumptionContestForDb, PartyEvent, PitcherChange, WitherOutcome,
@@ -528,6 +521,26 @@ pub fn balk_reason_to_rows(
     }
 }
 
+pub fn temporary_corruption_to_rows(
+    event_id: i64,
+    player_name: &str,
+) -> NewTemporaryCorruption<'_> {
+    NewTemporaryCorruption {
+        event_id,
+        player_name,
+    }
+}
+
+pub fn wither_eruption_to_rows(
+    event_id: i64,
+    player_name: &str,
+) -> NewWitherEruption<'_> {
+    NewWitherEruption {
+        event_id,
+        player_name,
+    }
+}
+
 #[derive(Debug, Error, Diagnostic)]
 pub enum RowToEventError {
     #[error("invalid event type id {0}")]
@@ -556,6 +569,12 @@ pub enum RowToEventError {
 
     #[error("invalid number of balk reasons on a single event (expected 0 or 1, not {0})")]
     InvalidNumberOfBalkReasons(usize),
+
+    #[error("invalid number of temporary corruptions on a single event (expected 0 or 1, not {0})")]
+    InvalidNumberOfTemporaryCorruptions(usize),
+
+    #[error("invalid number of wither eruptions on a single event (expected 0 or 1, not {0})")]
+    InvalidNumberOfWitherEruptions(usize),
 
     #[error(
         "{item_index}th prize {door_prize_index} for {player_name} failed to parse item name \
@@ -739,6 +758,8 @@ pub fn row_to_event<'e>(
     cheer: Vec<Option<String>>,
     // A None value means a nonexistent balk_reason was referenced
     balk_reason: Vec<Option<String>>,
+    temporary_corruption: Vec<DbTemporaryCorruption>,
+    wither_eruption: Vec<DbWitherEruption >,
 ) -> Result<EventDetail<String>, RowToEventError> {
     let baserunners = runners
         .into_iter()
@@ -1085,6 +1106,28 @@ pub fn row_to_event<'e>(
         }
     };
 
+    let temporary_corruption = match temporary_corruption.len() {
+        0 => None,
+        1 => {
+            let (temporary_corruption,) = temporary_corruption.into_iter().collect_tuple().unwrap();
+            Some(temporary_corruption.player_name)
+        }
+        other => {
+            return Err(RowToEventError::InvalidNumberOfTemporaryCorruptions(other));
+        }
+    };
+
+    let wither_eruption = match wither_eruption.len() {
+        0 => None,
+        1 => {
+            let (wither_eruption,) = wither_eruption.into_iter().collect_tuple().unwrap();
+            Some(wither_eruption.player_name)
+        }
+        other => {
+            return Err(RowToEventError::InvalidNumberOfWitherEruptions(other));
+        }
+    };
+
     Ok(EventDetail {
         game_event_index: event.game_event_index as usize,
         fair_ball_event_index: event.fair_ball_event_index.map(|i| i as usize),
@@ -1134,6 +1177,8 @@ pub fn row_to_event<'e>(
         door_prizes,
         wither,
         efflorescences,
+        temporary_corruption,
+        wither_eruption,
         is_surprise_strike: event.is_surprise_strike,
     })
 }
