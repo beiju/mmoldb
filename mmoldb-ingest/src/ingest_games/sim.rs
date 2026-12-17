@@ -2746,15 +2746,16 @@ impl<'g> Game<'g> {
             match (income.team == first.team, income.team == last.team) {
                 (false, false) => {
                     ingest_logs.error(format!(
-                        "Team {} did not match either the first team {} (assumed to be the winner) \
-                        nor the last team {} (assumed to be the loser). Who earned this income?",
+                        "Team {} did not match either the first team {} (assumed to be the home \
+                        team) nor the last team {} (assumed to be the away team). Who earned this \
+                        income?",
                         income.team, first.team, last.team
                     ));
                 },
                 (false, true) => {
                     ingest_logs.info(format!(
                         "Attributing {} tokens of income from {} to the last team {} (assumed to \
-                        be the loser).",
+                        be the away team).",
                         income.tokens, income.source, last.team,
                     ));
                     last_total += income.tokens;
@@ -2762,15 +2763,15 @@ impl<'g> Game<'g> {
                 (true, false) => {
                     ingest_logs.info(format!(
                         "Attributing {} tokens of income from {} to the first team {} (assumed to \
-                        be the winner).",
+                        be the home team).",
                         income.tokens, income.source, first.team,
                     ));
                     first_total += income.tokens;
                 }
                 (true, true) => {
                     ingest_logs.error(format!(
-                        "Team {} matched both the first team {} (assumed to be the winner) and the \
-                        last team {} (assumed to be the loser). Who earned this income?",
+                        "Team {} matched both the first team {} (assumed to be the home team) and \
+                        the last team {} (assumed to be the away team). Who earned this income?",
                         income.team, first.team, last.team
                     ));
                 }
@@ -3821,6 +3822,8 @@ impl<'g> Game<'g> {
                 ParsedEventMessage::JudgmentLaw { law } => {
                     let (banned_fair_ball_type, banned_event_type, banned_hit_base) = match *law {
                         "FLY BALLS ARE BANNED" => (Some(TaxaFairBallType::FlyBall), None, None),
+                        "LINE DRIVES ARE BANNED" => (Some(TaxaFairBallType::LineDrive), None, None),
+                        "GROUND BALLS ARE BANNED" => (Some(TaxaFairBallType::GroundBall), None, None),
                         // Note: I presume this also bans errors on fielders choice
                         "FIELDER'S CHOICE IS BANNED" => (None, Some(TaxaEventType::FieldersChoice), None),
                         "BALLS ARE BANNED" => (None, Some(TaxaEventType::Ball), None),
@@ -3828,8 +3831,13 @@ impl<'g> Game<'g> {
                         "FOULS ARE BANNED" => (None, Some(TaxaEventType::FoulBall), None),
                         "FOUL TIPS ARE BANNED" => (None, Some(TaxaEventType::FoulTip), None),
                         "FIELD ERRORS ARE BANNED" => (None, Some(TaxaEventType::FieldingError), None),
+                        "FORCE OUTS ARE BANNED" => (None, Some(TaxaEventType::ForceOut), None),
+                        "HOME RUNS ARE BANNED" => (None, Some(TaxaEventType::HomeRun), None),
+                        "FIELD OUTS ARE BANNED" => (None, Some(TaxaEventType::CaughtOut), None), // TODO I don't know if this is right
                         // Note: I presume this also bans swinging strikeouts
                         "SWINGING STRIKES ARE BANNED" => (None, Some(TaxaEventType::SwingingStrike), None),
+                        // Note: I presume this also bans called strikeouts
+                        "STRIKES LOOKING ARE BANNED" => (None, Some(TaxaEventType::CalledStrike), None),
                         "DOUBLE PLAYS ARE BANNED" => (None, Some(TaxaEventType::DoublePlay), None),
                         "SINGLES ARE BANNED" => (None, None, Some(1)),
                         "DOUBLES ARE BANNED" => (None, None, Some(2)),
