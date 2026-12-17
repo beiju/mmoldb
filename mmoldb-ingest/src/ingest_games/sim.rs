@@ -7,7 +7,7 @@ use mmolb_parsing::enums::{
     TopBottom,
 };
 use mmolb_parsing::game::{EventBatterVersions, EventPitcherVersions, MaybePlayer};
-use mmolb_parsing::parsed_event::{Assassination, AugmentedWeather, BaseSteal, BasicPitcherSwap, Cheer, ContainResult, DoorPrize, Efflorescence, Ejection, EjectionReplacement, EmojiFood, EmojiPlayer, EmojiTeam, EndGameIncome, FallingStarOutcome, FieldingAttempt, KnownBug, ParsedEventMessageDiscriminants, PartyDurabilityLoss, PlacedPlayer, RunnerAdvance, RunnerOut, SnappedPhotos, StartOfInningPitcher, WeatherConsumptionEvents, WitherResult, WitherStruggle};
+use mmolb_parsing::parsed_event::{Assassination, AugmentedWeather, BaseSteal, BasicPitcherSwap, Cheer, ContainResult, DoorPrize, Efflorescence, Ejection, EjectionReplacement, EmojiFood, EmojiPlayer, EmojiTeam, TeamEndGameIncome, FallingStarOutcome, FieldingAttempt, KnownBug, ParsedEventMessageDiscriminants, PartyDurabilityLoss, PlacedPlayer, RunnerAdvance, RunnerOut, SnappedPhotos, StartOfInningPitcher, WeatherConsumptionEvents, WitherResult, WitherStruggle};
 use mmolb_parsing::{MaybeRecognizedResult, ParsedEventMessage};
 use mmoldb_db::taxa::{AsInsertable, TaxaPitcherChangeSource, TaxaPollenCount};
 use mmoldb_db::taxa::{
@@ -2717,7 +2717,7 @@ impl<'g> Game<'g> {
         }
     }
 
-    fn handle_sourced_end_game_income(&mut self, incomes: &[EndGameIncome<&'g str>], ingest_logs: &mut IngestLogs) {
+    fn handle_sourced_end_game_income(&mut self, incomes: &[TeamEndGameIncome<&'g str>], ingest_logs: &mut IngestLogs) {
         if incomes.len() < 2 {
             ingest_logs.error(format!(
                 "Expected end game income to have at least 2 entries, but it had {}. \
@@ -4885,9 +4885,13 @@ impl<'g> Game<'g> {
                     None
                 },
                 [ParsedEventMessageDiscriminants::SourcedEndGameIncome]
-                ParsedEventMessage::SourcedEndGameIncome(incomes) => {
+                ParsedEventMessage::SourcedEndGameIncome { to_teams, to_league } => {
                     // tee bee aitch this is only a function so i can early-return from it
-                    self.handle_sourced_end_game_income(incomes, ingest_logs);
+                    self.handle_sourced_end_game_income(to_teams, ingest_logs);
+                    if to_league.is_some() {
+                        ingest_logs.info("MMOLDB doesn't store league income (yet?)")
+                    }
+
                     None
                 },
                 [ParsedEventMessageDiscriminants::EndGameIncome]
