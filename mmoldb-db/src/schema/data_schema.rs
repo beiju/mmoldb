@@ -391,6 +391,7 @@ pub mod data {
             banned_hit_base -> Nullable<Int4>,
             banned_sacrifice_flies -> Bool,
             banned_balls_in_play -> Bool,
+            tokens_for_runs -> Nullable<Int4>,
         }
     }
 

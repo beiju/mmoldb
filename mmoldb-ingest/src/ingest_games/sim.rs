@@ -3820,33 +3820,34 @@ impl<'g> Game<'g> {
                 },
                 [ParsedEventMessageDiscriminants::JudgmentLaw]
                 ParsedEventMessage::JudgmentLaw { law } => {
-                    let (banned_fair_ball_type, banned_event_type, banned_hit_base, banned_sacrifice_flies, banned_balls_in_play) = match *law {
-                        "FLY BALLS ARE BANNED" => (Some(TaxaFairBallType::FlyBall), None, None, false, false),
-                        "LINE DRIVES ARE BANNED" => (Some(TaxaFairBallType::LineDrive), None, None, false, false),
-                        "GROUND BALLS ARE BANNED" => (Some(TaxaFairBallType::GroundBall), None, None, false, false),
-                        "POPUPS ARE BANNED" => (Some(TaxaFairBallType::Popup), None, None, false, false),
+                    let (banned_fair_ball_type, banned_event_type, banned_hit_base, banned_sacrifice_flies, banned_balls_in_play, tokens_for_runs) = match *law {
+                        "FLY BALLS ARE BANNED" => (Some(TaxaFairBallType::FlyBall), None, None, false, false, None),
+                        "LINE DRIVES ARE BANNED" => (Some(TaxaFairBallType::LineDrive), None, None, false, false, None),
+                        "GROUND BALLS ARE BANNED" => (Some(TaxaFairBallType::GroundBall), None, None, false, false, None),
+                        "POPUPS ARE BANNED" => (Some(TaxaFairBallType::Popup), None, None, false, false, None),
                         // Note: I presume this also bans errors on fielders choice
-                        "FIELDER'S CHOICE IS BANNED" => (None, Some(TaxaEventType::FieldersChoice), None, false, false),
-                        "BALLS ARE BANNED" => (None, Some(TaxaEventType::Ball), None, false, false),
-                        "HIT BY PITCHES ARE BANNED" => (None, Some(TaxaEventType::HitByPitch), None, false, false),
-                        "FOULS ARE BANNED" => (None, Some(TaxaEventType::FoulBall), None, false, false),
-                        "FOUL TIPS ARE BANNED" => (None, Some(TaxaEventType::FoulTip), None, false, false),
-                        "FIELD ERRORS ARE BANNED" => (None, Some(TaxaEventType::FieldingError), None, false, false),
-                        "FORCE OUTS ARE BANNED" => (None, Some(TaxaEventType::ForceOut), None, false, false),
-                        "HOME RUNS ARE BANNED" => (None, Some(TaxaEventType::HomeRun), None, false, false),
-                        "FIELD OUTS ARE BANNED" => (None, Some(TaxaEventType::CaughtOut), None, false, false), // TODO I don't know if this is right
+                        "FIELDER'S CHOICE IS BANNED" => (None, Some(TaxaEventType::FieldersChoice), None, false, false, None),
+                        "BALLS ARE BANNED" => (None, Some(TaxaEventType::Ball), None, false, false, None),
+                        "HIT BY PITCHES ARE BANNED" => (None, Some(TaxaEventType::HitByPitch), None, false, false, None),
+                        "FOULS ARE BANNED" => (None, Some(TaxaEventType::FoulBall), None, false, false, None),
+                        "FOUL TIPS ARE BANNED" => (None, Some(TaxaEventType::FoulTip), None, false, false, None),
+                        "FIELD ERRORS ARE BANNED" => (None, Some(TaxaEventType::FieldingError), None, false, false, None),
+                        "FORCE OUTS ARE BANNED" => (None, Some(TaxaEventType::ForceOut), None, false, false, None),
+                        "HOME RUNS ARE BANNED" => (None, Some(TaxaEventType::HomeRun), None, false, false, None),
+                        "FIELD OUTS ARE BANNED" => (None, Some(TaxaEventType::CaughtOut), None, false, false, None), // TODO I don't know if this is right
                         // Note: I presume this also bans swinging strikeouts
-                        "SWINGING STRIKES ARE BANNED" => (None, Some(TaxaEventType::SwingingStrike), None, false, false),
+                        "SWINGING STRIKES ARE BANNED" => (None, Some(TaxaEventType::SwingingStrike), None, false, false, None),
                         // Note: I presume this also bans called strikeouts
-                        "STRIKES LOOKING ARE BANNED" => (None, Some(TaxaEventType::CalledStrike), None, false, false),
-                        "DOUBLE PLAYS ARE BANNED" => (None, Some(TaxaEventType::DoublePlay), None, false, false),
-                        "SINGLES ARE BANNED" => (None, None, Some(1), false, false),
-                        "DOUBLES ARE BANNED" => (None, None, Some(2), false, false),
-                        "SACRIFICE FLIES ARE BANNED" => (None, None, Some(2), true, false),
-                        "BALLS IN PLAY ARE BANNED" => (None, None, Some(2), false, true),
+                        "STRIKES LOOKING ARE BANNED" => (None, Some(TaxaEventType::CalledStrike), None, false, false, None),
+                        "DOUBLE PLAYS ARE BANNED" => (None, Some(TaxaEventType::DoublePlay), None, false, false, None),
+                        "SINGLES ARE BANNED" => (None, None, Some(1), false, false, None),
+                        "DOUBLES ARE BANNED" => (None, None, Some(2), false, false, None),
+                        "SACRIFICE FLIES ARE BANNED" => (None, None, Some(2), true, false, None),
+                        "BALLS IN PLAY ARE BANNED" => (None, None, Some(2), false, true, None),
+                        "EACH RUN EARNS 250 TOKENS FOR THE SCORING TEAM" => (None, None, Some(2), false, true, Some(250)),
                         other => {
                             ingest_logs.error(format!("Unrecognized judgment law \"{other}\""));
-                            (None, None, None, false, false)
+                            (None, None, None, false, false, None)
                         }
                     };
                     Some(EventForTable::JudgmentLaw(JudgmentLawForDb {
@@ -3858,6 +3859,7 @@ impl<'g> Game<'g> {
                         banned_hit_base,
                         banned_sacrifice_flies,
                         banned_balls_in_play,
+                        tokens_for_runs,
                     }))
                 },
             ),
@@ -5465,6 +5467,92 @@ impl<'g> Game<'g> {
                         events: updates,
                     }))
                 },
+                [ParsedEventMessageDiscriminants::WeatherConsumption]
+                ParsedEventMessage::WeatherConsumption(WeatherConsumptionEvents::EndContestSimpleTie {
+                    final_score,
+                    food_emoji,
+                    food,
+                }) => {
+                    if let Some(food_emoji) = food_emoji {
+                        if contest_emoji_food.food_emoji != *food_emoji {
+                            ingest_logs.warn(format!(
+                                "Mismatch in food emoji: Contest had {}, event had {}",
+                                contest_emoji_food.food_emoji,
+                                food_emoji,
+                            ))
+                        }
+                    }
+                    if contest_emoji_food.food != *food {
+                        ingest_logs.warn(format!(
+                            "Mismatch in food: Contest had {}, event had {}",
+                            contest_emoji_food.food,
+                            food,
+                        ))
+                    }
+
+                    let batting_team_score: u32 = updates.iter()
+                        .map(|updates| updates.batting_consumed)
+                        .sum();
+                    let pitching_team_score: u32 = updates.iter()
+                        .map(|updates| updates.defending_consumed)
+                        .sum();
+
+                    if *final_score != batting_team_score {
+                        ingest_logs.error(format!(
+                            "The end contest message says the final score was a tie at \
+                            {final_score}, but we counted {batting_team_score} for the batting \
+                            team",
+                        ));
+                    }
+
+                    if *final_score != pitching_team_score {
+                        ingest_logs.error(format!(
+                            "The end contest message says the final score was a tie at \
+                            {final_score}, but we counted {pitching_team_score} for the defending \
+                            team",
+                        ));
+                    }
+
+                    if self.batting_team().team_emoji != contest_batting_team_player.emoji {
+                        ingest_logs.error(format!(
+                            "Batting team player's emoji ({}) did not match expected batting team \
+                            emoji ({})",
+                            contest_batting_team_player.emoji,
+                            self.batting_team().team_emoji,
+                        ));
+                    }
+
+                    if self.defending_team().team_emoji != contest_pitching_team_player.emoji {
+                        ingest_logs.error(format!(
+                            "Defending team player's emoji ({}) did not match expected defending \
+                            team emoji ({})",
+                            contest_pitching_team_player.emoji,
+                            self.defending_team().team_emoji,
+                        ));
+                    }
+
+                    self.state.context = context_after.to_event_context();
+
+                    Some(EventForTable::ConsumptionContest(ConsumptionContestForDb {
+                        first_game_event_index,
+                        last_game_event_index: game_event_index,
+                        food: contest_emoji_food,
+                        batting: PerTeamConsumptionContestForDb {
+                            player_name: contest_batting_team_player.name,
+                            total_consumed: *final_score,
+                            tokens: None,
+                            prize: None,
+                        },
+                        defending: PerTeamConsumptionContestForDb {
+                            player_name: contest_pitching_team_player.name,
+                            total_consumed: *final_score,
+                            tokens: None,
+                            prize: None,
+                        },
+                        events: updates,
+                    }))
+                },
+
             ),
         }?;
 

@@ -38,6 +38,7 @@ create table data.judgment_laws (
     banned_hit_base integer, -- null => this law doesn't ban a hit base
     banned_sacrifice_flies boolean not null, -- doesn't have to be nullable because false == null
     banned_balls_in_play boolean not null, -- doesn't have to be nullable because false == null
+    tokens_for_runs integer, -- null => this law doesn't score tokens for runs
 
     unique (game_id, inning, top_of_inning)
 );

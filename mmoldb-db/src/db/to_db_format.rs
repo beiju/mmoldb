@@ -553,6 +553,7 @@ pub fn judgment_law_to_rows(
         banned_hit_base: law.banned_hit_base,
         banned_sacrifice_flies: law.banned_sacrifice_flies,
         banned_balls_in_play: law.banned_balls_in_play,
+        tokens_for_runs: law.tokens_for_runs,
     }
 }
 

@@ -1545,6 +1545,7 @@ pub struct NewJudgmentLaw {
     pub banned_hit_base: Option<i32>,
     pub banned_sacrifice_flies: bool,
     pub banned_balls_in_play: bool,
+    pub tokens_for_runs: Option<i32>,
 }
 
 #[derive(Debug, Clone, Identifiable, Queryable, Selectable, QueryableByName, Serialize)]
@@ -1560,4 +1561,5 @@ pub struct DbJudgmentLaw {
     pub banned_hit_base: Option<i32>,
     pub banned_sacrifice_flies: bool,
     pub banned_balls_in_play: bool,
+    pub tokens_for_runs: Option<i32>,
 }
