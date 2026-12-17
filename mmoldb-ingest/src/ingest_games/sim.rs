@@ -3602,7 +3602,7 @@ impl<'g> Game<'g> {
                             .build_some(self, batter, ingest_logs, TaxaEventType::Walk)
                     },
                     [ParsedEventMessageDiscriminants::HitByPitch]
-                    ParsedEventMessage::HitByPitch { batter, advances, scores, cheer, aurora_photos, ejection, door_prizes, wither, efflorescence } => {
+                    ParsedEventMessage::HitByPitch { batter, advances, scores, cheer, aurora_photos, ejection, door_prizes, wither, efflorescence, temporary_corruption } => {
                         let assassinations = Vec::new(); // TODO parse HBP assassinations
                         let assassinations = self.handle_assassinations(game_event_index, &assassinations, ingest_logs);
 
@@ -3641,6 +3641,7 @@ impl<'g> Game<'g> {
                             .wither(wither.clone())
                             .efflorescence(efflorescence.clone())
                             .assassinations(assassinations.clone())
+                            .temporary_corruption(temporary_corruption.clone())
                             .build_some(self, batter, ingest_logs, TaxaEventType::HitByPitch)
                     },
                     [ParsedEventMessageDiscriminants::MoundVisit]

@@ -736,6 +736,7 @@ impl<StrT: AsRef<str> + Clone> EventDetail<StrT> {
                     .iter()
                     .map(Efflorescence::to_ref)
                     .collect(),
+                temporary_corruption: self.temporary_corruption.as_ref().map(|s| s.as_ref()),
             },
             TaxaEventType::DoublePlay => {
                 let scores = self.scores();
