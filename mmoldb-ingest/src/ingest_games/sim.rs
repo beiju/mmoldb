@@ -13,11 +13,7 @@ use mmoldb_db::taxa::{AsInsertable, TaxaPitcherChangeSource, TaxaPollenCount};
 use mmoldb_db::taxa::{
     TaxaBase, TaxaEventType, TaxaFairBallType, TaxaFielderLocation, TaxaFieldingErrorType, TaxaSlot,
 };
-use mmoldb_db::{
-    BestEffortSlot, BestEffortSlottedPlayer, ConsumptionContestEventForDb, ConsumptionContestForDb,
-    EventDetail, EventDetailFielder, EventDetailRunner, IngestLog, PartyEvent,
-    PerTeamConsumptionContestForDb, PitcherChange, WitherOutcome,
-};
+use mmoldb_db::{BestEffortSlot, BestEffortSlottedPlayer, ConsumptionContestEventForDb, ConsumptionContestForDb, EventDetail, EventDetailFielder, EventDetailRunner, IngestLog, JudgmentLawForDb, PartyEvent, PerTeamConsumptionContestForDb, PitcherChange, WitherOutcome};
 use std::cmp::Ordering;
 use std::collections::{HashMap, VecDeque};
 use std::fmt::Debug;
@@ -1354,6 +1350,7 @@ pub enum EventForTable<StrT: Clone> {
     Party(PartyEvent<StrT>),
     WitherOutcome(WitherOutcome<StrT>),
     ConsumptionContest(ConsumptionContestForDb<StrT>),
+    JudgmentLaw(JudgmentLawForDb),
 }
 
 fn map_fielder_location(place: Place) -> Option<TaxaFielderLocation> {
@@ -3816,9 +3813,39 @@ impl<'g> Game<'g> {
                     ingest_logs.info(
                         "MMOLDB does not currently track eclipses. Leave a Github issue or contact \
                         us in the mmoldb channel of the official MMOLB discord if you have a use \
-                        case that you think would benefit from adding eclipse s",
+                        case that you think would benefit from adding eclipse support",
                     );
                     None
+                },
+                [ParsedEventMessageDiscriminants::JudgmentLaw]
+                ParsedEventMessage::JudgmentLaw { law } => {
+                    let (banned_fair_ball_type, banned_event_type, banned_hit_base) = match *law {
+                        "FLY BALLS ARE BANNED" => (Some(TaxaFairBallType::FlyBall), None, None),
+                        // Note: I presume this also bans errors on fielders choice
+                        "FIELDER'S CHOICE IS BANNED" => (None, Some(TaxaEventType::FieldersChoice), None),
+                        "BALLS ARE BANNED" => (None, Some(TaxaEventType::Ball), None),
+                        "HIT BY PITCHES ARE BANNED" => (None, Some(TaxaEventType::HitByPitch), None),
+                        "FOULS ARE BANNED" => (None, Some(TaxaEventType::FoulBall), None),
+                        "FOUL TIPS ARE BANNED" => (None, Some(TaxaEventType::FoulTip), None),
+                        "FIELD ERRORS ARE BANNED" => (None, Some(TaxaEventType::FieldingError), None),
+                        // Note: I presume this also bans swinging strikeouts
+                        "SWINGING STRIKES ARE BANNED" => (None, Some(TaxaEventType::SwingingStrike), None),
+                        "DOUBLE PLAYS ARE BANNED" => (None, Some(TaxaEventType::DoublePlay), None),
+                        "SINGLES ARE BANNED" => (None, None, Some(1)),
+                        "DOUBLES ARE BANNED" => (None, None, Some(2)),
+                        other => {
+                            ingest_logs.error(format!("Unrecognized judgment law \"{other}\""));
+                            (None, None, None)
+                        }
+                    };
+                    Some(EventForTable::JudgmentLaw(JudgmentLawForDb {
+                        game_event_index,
+                        inning: self.state.inning_number as _,
+                        top_of_inning: self.state.inning_half.is_top(),
+                        banned_fair_ball_type,
+                        banned_event_type,
+                        banned_hit_base,
+                    }))
                 },
             ),
             EventContext::ExpectFairBallOutcome(batter_name, fair_ball) => game_event!(

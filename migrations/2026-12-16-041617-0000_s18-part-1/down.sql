@@ -1,3 +1,4 @@
+drop table data.judgment_laws;
 drop table data.wither_eruptions;
 drop table data.temporary_corruptions;
 

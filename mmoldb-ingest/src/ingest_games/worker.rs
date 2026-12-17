@@ -386,6 +386,7 @@ fn prepare_completed_game_for_db(
     let mut parties = Vec::new();
     let mut withers = Vec::new();
     let mut consumption_contests = Vec::new();
+    let mut judgment_laws = Vec::new();
     for event in detail_events {
         if let Some(event) = event {
             match event {
@@ -397,6 +398,9 @@ fn prepare_completed_game_for_db(
                 EventForTable::WitherOutcome(wither) => withers.push(wither),
                 EventForTable::ConsumptionContest(consumption_contest) => {
                     consumption_contests.push(consumption_contest)
+                }
+                EventForTable::JudgmentLaw(judgment_law) => {
+                    judgment_laws.push(judgment_law)
                 }
             }
         }
@@ -410,6 +414,7 @@ fn prepare_completed_game_for_db(
         parties,
         withers,
         consumption_contests,
+        judgment_laws,
         logs: all_logs,
         parsed_game,
         stadium_name,

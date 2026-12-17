@@ -1532,3 +1532,28 @@ pub struct DbWitherEruption {
     pub event_id: i64,
     pub player_name: String,
 }
+
+#[derive(Clone, Debug, Insertable, PartialEq, Default, OneAu)]
+#[diesel(table_name = crate::data_schema::data::judgment_laws)]
+#[diesel(treat_none_as_default_value = false)]
+pub struct NewJudgmentLaw {
+    pub game_id: i64,
+    pub inning: i32,
+    pub top_of_inning: bool,
+    pub banned_fair_ball_type: Option<i64>,
+    pub banned_event_type: Option<i64>,
+    pub banned_hit_base: Option<i32>,
+}
+
+#[derive(Debug, Clone, Identifiable, Queryable, Selectable, QueryableByName, Serialize)]
+#[diesel(table_name = crate::data_schema::data::judgment_laws)]
+#[diesel(check_for_backend(diesel::pg::Pg))]
+pub struct DbJudgmentLaw {
+    pub id: i64,
+    pub game_id: i64,
+    pub inning: i32,
+    pub top_of_inning: bool,
+    pub banned_fair_ball_type: Option<i64>,
+    pub banned_event_type: Option<i64>,
+    pub banned_hit_base: Option<i32>,
+}

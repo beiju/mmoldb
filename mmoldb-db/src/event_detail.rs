@@ -975,3 +975,13 @@ pub struct ConsumptionContestForDb<StrT: Clone> {
     pub defending: PerTeamConsumptionContestForDb<StrT>,
     pub events: Vec<ConsumptionContestEventForDb>,
 }
+
+#[derive(Debug, Clone)]
+pub struct JudgmentLawForDb {
+    pub game_event_index: usize,
+    pub inning: i32,
+    pub top_of_inning: bool,
+    pub banned_fair_ball_type: Option<TaxaFairBallType>,
+    pub banned_event_type: Option<TaxaEventType>,
+    pub banned_hit_base: Option<i32>,
+}

@@ -30,7 +30,7 @@ use tracing::{debug, error, info, trace, warn};
 use crate::event_detail::{EventDetail, IngestLog};
 use crate::models::{DbAuroraPhoto, DbBalkReason, DbCheer, DbDoorPrize, DbDoorPrizeItem, DbEfflorescence, DbEfflorescenceGrowth, DbEjection, DbEvent, DbEventIngestLog, DbFailedEjection, DbFielder, DbGame, DbModification, DbPlayerAttributeAugment, DbPlayerEquipmentEffectVersion, DbPlayerEquipmentVersion, DbPlayerModificationVersion, DbPlayerRecomposition, DbPlayerReportAttributeVersion, DbPlayerReportVersion, DbPlayerVersion, DbRunner, DbTemporaryCorruption, DbWeather, DbWither, DbWitherEruption, NewBallparkConfigVersion, NewEventIngestLog, NewFeedEventProcessed, NewGame, NewModification, NewModificationEffects, NewPlayerAttributeAugment, NewPlayerEquipmentEffectVersion, NewPlayerEquipmentVersion, NewPlayerModificationVersion, NewPlayerParadigmShift, NewPlayerPitchCategoryBonusVersion, NewPlayerPitchTypeBonusVersion, NewPlayerPitchTypeVersion, NewPlayerRecomposition, NewPlayerReportAttributeVersion, NewPlayerReportVersion, NewPlayerVersion, NewTeamGamePlayed, NewTeamPlayerVersion, NewTeamVersion, NewTimeVersion, NewVersionIngestLog, NewVersionProcessed, RawDbColumn, RawDbTable};
 use crate::taxa::{Taxa, TaxaPollenCount};
-use crate::{ConsumptionContestForDb, PartyEvent, PitcherChange, QueryError, WitherOutcome};
+use crate::{ConsumptionContestForDb, JudgmentLawForDb, PartyEvent, PitcherChange, QueryError, WitherOutcome};
 
 pub fn set_current_user_statement_timeout(
     conn: &mut PgConnection,
@@ -862,6 +862,7 @@ pub struct CompletedGameForDb<'g> {
     pub parties: Vec<PartyEvent<&'g str>>,
     pub withers: Vec<WitherOutcome<&'g str>>,
     pub consumption_contests: Vec<ConsumptionContestForDb<&'g str>>,
+    pub judgment_laws: Vec<JudgmentLawForDb>,
     pub logs: Vec<Vec<IngestLog>>,
     // This is used for verifying the round trip
     pub parsed_game: Vec<ParsedEventMessage<&'g str>>,
@@ -1537,6 +1538,37 @@ fn insert_wither_eruption<'e>(
     Ok(())
 }
 
+fn insert_judgment_laws<'e>(
+    conn: &mut PgConnection,
+    taxa: &Taxa,
+    completed_games: &[(i64, &CompletedGameForDb)],
+) -> QueryResult<()> {
+    let new_judgment_laws: Vec<_> = completed_games
+        .iter()
+        .flat_map(|(game_id, game)| {
+            game.judgment_laws.iter().map(|judgment_law| {
+                to_db_format::judgment_law_to_rows(taxa, *game_id, judgment_law)
+            })
+        })
+        .collect();
+
+    let n_judgment_laws_to_insert = new_judgment_laws.len();
+    let n_judgment_laws_inserted = diesel::copy_from(
+        crate::schema::data_schema::data::judgment_laws::dsl::judgment_laws,
+    )
+        .from_insertable(&new_judgment_laws)
+        .execute(conn)?;
+
+    log_only_assert!(
+        n_judgment_laws_to_insert == n_judgment_laws_inserted,
+        "Judgment laws insert should have inserted {} rows, but it inserted {}",
+        n_judgment_laws_to_insert,
+        n_judgment_laws_inserted,
+    );
+
+    Ok(())
+}
+
 fn insert_games_internal<'e>(
     conn: &mut PgConnection,
     taxa: &Taxa,
@@ -1942,6 +1974,7 @@ fn insert_games_internal<'e>(
 
     insert_temporary_corruption(conn, &event_ids_by_game, &completed_games)?;
     insert_wither_eruption(conn, &event_ids_by_game, &completed_games)?;
+    insert_judgment_laws(conn, taxa, &completed_games)?;
 
     Ok(InsertGamesTimings {
         delete_old_games_duration,

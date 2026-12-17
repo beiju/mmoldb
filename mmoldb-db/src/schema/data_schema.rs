@@ -381,6 +381,18 @@ pub mod data {
     }
 
     diesel::table! {
+        data.judgment_laws (id) {
+            id -> Int8,
+            game_id -> Int8,
+            inning -> Int4,
+            top_of_inning -> Bool,
+            banned_fair_ball_type -> Nullable<Int8>,
+            banned_event_type -> Nullable<Int8>,
+            banned_hit_base -> Nullable<Int4>,
+        }
+    }
+
+    diesel::table! {
         data.modification_effects (modification_name, valid_from, attribute, effect_type) {
             modification_name -> Text,
             valid_from -> Timestamp,
@@ -803,6 +815,9 @@ pub mod data {
     diesel::joinable!(failed_ejections -> events (event_id));
     diesel::joinable!(games -> crate::taxa_schema::taxa::pollen_count (pollen_count));
     diesel::joinable!(games -> weather (weather));
+    diesel::joinable!(judgment_laws -> crate::taxa_schema::taxa::event_type (banned_event_type));
+    diesel::joinable!(judgment_laws -> crate::taxa_schema::taxa::fair_ball_type (banned_fair_ball_type));
+    diesel::joinable!(judgment_laws -> games (game_id));
     diesel::joinable!(modification_effects -> crate::taxa_schema::taxa::attribute (attribute));
     diesel::joinable!(modification_effects -> crate::taxa_schema::taxa::attribute_effect_type (effect_type));
     diesel::joinable!(modification_effects -> crate::taxa_schema::taxa::league_type (league));
@@ -863,6 +878,7 @@ pub mod data {
         feed_events,
         feed_events_processed,
         games,
+        judgment_laws,
         modification_effects,
         modifications,
         parties,

@@ -1,9 +1,7 @@
 use crate::event_detail::{EventDetail, EventDetailFielder, EventDetailRunner};
-use crate::models::{DbAuroraPhoto, DbDoorPrize, DbDoorPrizeItem, DbEfflorescence, DbEfflorescenceGrowth, DbEjection, DbEvent, DbFailedEjection, DbFielder, DbRunner, DbTemporaryCorruption, DbWither, DbWitherEruption, NewAuroraPhoto, NewBaserunner, NewConsumptionContest, NewConsumptionContestEvent, NewDoorPrize, NewDoorPrizeItem, NewEfflorescence, NewEfflorescenceGrowth, NewEjection, NewEvent, NewEventBalkReason, NewEventCheer, NewFailedEjection, NewFielder, NewParty, NewPitcherChange, NewTemporaryCorruption, NewWither, NewWitherEruption};
+use crate::models::{DbAuroraPhoto, DbDoorPrize, DbDoorPrizeItem, DbEfflorescence, DbEfflorescenceGrowth, DbEjection, DbEvent, DbFailedEjection, DbFielder, DbRunner, DbTemporaryCorruption, DbWither, DbWitherEruption, NewAuroraPhoto, NewBaserunner, NewConsumptionContest, NewConsumptionContestEvent, NewDoorPrize, NewDoorPrizeItem, NewEfflorescence, NewEfflorescenceGrowth, NewEjection, NewEvent, NewEventBalkReason, NewEventCheer, NewFailedEjection, NewFielder, NewJudgmentLaw, NewParty, NewPitcherChange, NewTemporaryCorruption, NewWither, NewWitherEruption};
 use crate::taxa::Taxa;
-use crate::{
-    ConsumptionContestEventForDb, ConsumptionContestForDb, PartyEvent, PitcherChange, WitherOutcome,
-};
+use crate::{ConsumptionContestEventForDb, ConsumptionContestForDb, JudgmentLawForDb, PartyEvent, PitcherChange, WitherOutcome};
 use itertools::Itertools;
 use miette::Diagnostic;
 use mmolb_parsing::enums::{ItemName, ItemPrefix, ItemSuffix};
@@ -538,6 +536,21 @@ pub fn wither_eruption_to_rows(
     NewWitherEruption {
         event_id,
         player_name,
+    }
+}
+
+pub fn judgment_law_to_rows(
+    taxa: &Taxa,
+    game_id: i64,
+    law: &JudgmentLawForDb,
+) -> NewJudgmentLaw {
+    NewJudgmentLaw {
+        game_id,
+        inning: law.inning,
+        top_of_inning: law.top_of_inning,
+        banned_fair_ball_type: law.banned_fair_ball_type.map(|ty| taxa.fair_ball_type_id(ty)),
+        banned_event_type: law.banned_event_type.map(|ty| taxa.event_type_id(ty)),
+        banned_hit_base: law.banned_hit_base,
     }
 }
 
